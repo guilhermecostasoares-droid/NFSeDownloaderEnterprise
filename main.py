@@ -2,14 +2,13 @@ import sys
 
 from PySide6.QtWidgets import QApplication
 
-from NFSeDownloaderEnterprise.app.ui.uii.main_window import MainWindow
+from app.ui.main_window import MainWindow
 
 
 def main():
     app = QApplication(sys.argv)
 
     app.setApplicationName("NFSe Downloader Enterprise")
-    app.setOrganizationName("TSG")
 
     window = MainWindow()
     window.show()

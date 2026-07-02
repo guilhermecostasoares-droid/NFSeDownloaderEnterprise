@@ -19,10 +19,7 @@ class MainWindow(QMainWindow):
 
         self.resize(1400, 900)
 
-        self.setMinimumSize(1200, 700)
-
         central = QWidget()
-
         self.setCentralWidget(central)
 
         layout = QVBoxLayout(central)

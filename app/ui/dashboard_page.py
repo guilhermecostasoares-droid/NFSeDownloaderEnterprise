@@ -10,41 +10,32 @@ from PySide6.QtWidgets import (
 class DashboardCard(QFrame):
 
     def __init__(self, titulo, valor):
-
         super().__init__()
 
         self.setFrameShape(QFrame.StyledPanel)
 
         layout = QVBoxLayout(self)
 
-        lblTitulo = QLabel(titulo)
+        layout.addWidget(QLabel(titulo))
 
-        lblTitulo.setStyleSheet("font-size:14px")
+        valorLabel = QLabel(valor)
 
-        lblValor = QLabel(valor)
-
-        lblValor.setStyleSheet("""
-            font-size:34px;
+        valorLabel.setStyleSheet("""
+            font-size:32px;
             font-weight:bold;
         """)
 
-        layout.addWidget(lblTitulo)
-
-        layout.addWidget(lblValor)
+        layout.addWidget(valorLabel)
 
 
 class DashboardPage(QWidget):
 
     def __init__(self):
-
         super().__init__()
 
         grid = QGridLayout(self)
 
-        grid.addWidget(DashboardCard("XML Baixados", "0"), 0, 0)
-
-        grid.addWidget(DashboardCard("PDF Baixados", "0"), 0, 1)
-
-        grid.addWidget(DashboardCard("Downloads Hoje", "0"), 1, 0)
-
+        grid.addWidget(DashboardCard("XML", "0"), 0, 0)
+        grid.addWidget(DashboardCard("PDF", "0"), 0, 1)
+        grid.addWidget(DashboardCard("Downloads", "0"), 1, 0)
         grid.addWidget(DashboardCard("Erros", "0"), 1, 1)
