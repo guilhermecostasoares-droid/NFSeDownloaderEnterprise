@@ -1,0 +1,18 @@
+{
+    "theme": "light",
+    "download_folder": "downloads",
+    "xml_folder": "downloads/xml",
+    "pdf_folder": "downloads/pdf",
+    "headless": false,
+    "timeout": 30000,
+    "max_threads": 3,
+    "auto_download_pdf": true,
+    "auto_download_xml": true,
+    "save_logs": true,
+    "log_level": "INFO",
+    "municipios": [],
+    "window": {
+        "width": 1500,
+        "height": 900
+    }
+}

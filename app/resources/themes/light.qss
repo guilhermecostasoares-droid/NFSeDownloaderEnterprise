@@ -1,31 +1,522 @@
-QMainWindow{
-    background:white;
+/* ===========================
+   HEADER
+=========================== */
+
+#Header{
+
+    background:#FFFFFF;
+
+    border-bottom:1px solid #D9D9D9;
+
 }
 
-QWidget{
-    background:white;
-    color:#202020;
-    font-family:"Segoe UI";
-    font-size:10pt;
+#HeaderLogo{
+
+    background:transparent;
+
+    font-size:24px;
+
 }
 
-QFrame#DashboardCard{
-    background:white;
-    border-radius:12px;
-    border:1px solid #DADADA;
+#HeaderTitle{
+
+    background:transparent;
+
+    color:#1F2937;
+
+    font-size:18px;
+
+    font-weight:700;
+
 }
 
-QPushButton{
+#HeaderVersion{
+
+    background:transparent;
+
+    color:#7A7A7A;
+
+}
+
+#HeaderUser{
+
+    background:transparent;
+
+    color:#1F2937;
+
+    font-weight:600;
+
+}
+
+#ThemeButton{
+
     background:#ECECEC;
-    border:none;
+
     border-radius:8px;
-    padding:10px;
+
 }
 
-QPushButton:hover{
-    background:#DDDDDD;
+#ThemeButton:hover{
+
+    background:#DADADA;
+
 }
 
-QStatusBar{
-    background:#F5F5F5;
+#MenuButton{
+
+    background:#ECECEC;
+
+    border-radius:8px;
+
+}
+
+#MenuButton:hover{
+
+    background:#DADADA;
+
+}
+
+/* ===========================
+   SIDEBAR
+=========================== */
+
+#Sidebar{
+
+    background:#F8F9FB;
+
+    border-right:1px solid #DADADA;
+
+}
+
+#SidebarLogo{
+
+    background:transparent;
+
+    font-size:30px;
+
+}
+
+#SidebarVersion{
+
+    background:transparent;
+
+    color:#777;
+
+}
+
+#SidebarButton{
+
+    background:transparent;
+
+    color:#202020;
+
+    border:none;
+
+    border-radius:10px;
+
+    text-align:left;
+
+    padding-left:18px;
+
+    font-size:11pt;
+
+}
+
+#SidebarButton:hover{
+
+    background:#E8EEF9;
+
+}
+
+#SidebarButton[active="true"]{
+
+    background:#2563EB;
+
+    color:white;
+
+    font-weight:bold;
+
+}
+
+#DashboardCard {
+
+    background:white;
+
+    border:1px solid #dcdcdc;
+
+    border-radius:12px;
+
+}
+
+#DashboardCard:hover{
+
+    border:2px solid #2E86DE;
+
+}
+
+QTableWidget{
+
+    background:white;
+
+    border:1px solid #dcdcdc;
+
+    border-radius:10px;
+
+    gridline-color:#ececec;
+
+    font-size:12px;
+
+}
+
+QHeaderView::section{
+
+    background:#243042;
+
+    color:white;
+
+    border:none;
+
+    padding:8px;
+
+    font-weight:bold;
+
+}
+
+/*=========================================================
+Dashboard Cards
+=========================================================*/
+
+#DashboardCard{
+
+    background:white;
+
+    border:1px solid #e5e5e5;
+
+    border-radius:14px;
+
+}
+
+#DashboardCard:hover{
+
+    border:1px solid #2E86DE;
+
+    background:#fbfdff;
+
+}
+
+/*=========================================================
+Dashboard Table
+=========================================================*/
+
+#DashboardTable{
+
+    background:white;
+
+    border:1px solid #E5E5E5;
+
+    border-radius:14px;
+
+}
+
+#DashboardTableTitle{
+
+    font-size:18px;
+
+    font-weight:bold;
+
+    color:#243042;
+
+}
+
+QTableWidget{
+
+    background:white;
+
+    border:none;
+
+    alternate-background-color:#F8F9FB;
+
+    selection-background-color:#D6E8FF;
+
+    selection-color:#1F2937;
+
+    gridline-color:#ECECEC;
+
+    font-size:12px;
+
+}
+
+QHeaderView::section{
+
+    background:#243042;
+
+    color:white;
+
+    border:none;
+
+    padding:8px;
+
+    font-weight:bold;
+
+}
+
+QTableCornerButton::section{
+
+    background:#243042;
+
+    border:none;
+
+}
+
+/*=========================================================
+Dashboard Log
+=========================================================*/
+
+#DashboardLog{
+
+    background:white;
+
+    border:1px solid #E5E5E5;
+
+    border-radius:14px;
+
+}
+
+#DashboardLogTitle{
+
+    font-size:18px;
+
+    font-weight:bold;
+
+    color:#243042;
+
+}
+
+#DashboardLogButton{
+
+    background:#ECECEC;
+
+    border-radius:8px;
+
+    padding:6px 12px;
+
+}
+
+#DashboardLogButton:hover{
+
+    background:#DADADA;
+
+}
+
+#DashboardLogEditor{
+
+    border:none;
+
+    background:#FCFCFC;
+
+    font-family:"Consolas";
+
+    font-size:11pt;
+
+}
+
+/*=========================================================
+Progress Ring
+=========================================================*/
+
+ProgressRing{
+
+    background:transparent;
+
+}
+
+/*=========================================================
+Notification
+=========================================================*/
+
+#NotificationWidget{
+
+    border-radius:10px;
+
+}
+
+#NotificationMessage{
+
+    color:white;
+
+    background:transparent;
+
+}
+
+#NotificationIcon{
+
+    color:white;
+
+    background:transparent;
+
+    font-size:18px;
+
+}
+
+#NotificationClose{
+
+    border:none;
+
+    background:transparent;
+
+    color:white;
+
+}
+
+/*=========================================================
+Toolbar
+=========================================================*/
+
+#Toolbar{
+
+    background:white;
+
+    border:1px solid #E5E5E5;
+
+    border-radius:12px;
+
+}
+
+#ToolbarButton{
+
+    background:#F4F6F8;
+
+    border:1px solid #DADADA;
+
+    border-radius:8px;
+
+    padding:6px 14px;
+
+    font-weight:600;
+
+}
+
+#ToolbarButton:hover{
+
+    background:#E9EEF5;
+
+    border:1px solid #2E86DE;
+
+}
+
+#ToolbarButton:pressed{
+
+    background:#D8E8FF;
+
+}
+
+/*=========================================================
+Search Box
+=========================================================*/
+
+#SearchBox{
+
+    background:white;
+
+    border:1px solid #DADADA;
+
+    border-radius:10px;
+
+}
+
+#SearchBox:hover{
+
+    border:1px solid #2E86DE;
+
+}
+
+#SearchIcon{
+
+    background:transparent;
+
+    color:#808080;
+
+    font-size:16px;
+
+}
+
+#SearchLineEdit{
+
+    border:none;
+
+    background:transparent;
+
+    font-size:12px;
+
+}
+
+#SearchClear{
+
+    border:none;
+
+    background:transparent;
+
+    font-size:12px;
+
+}
+
+#SearchClear:hover{
+
+    background:#ECECEC;
+
+    border-radius:10px;
+
+}
+
+/*=========================================================
+Filter Panel
+=========================================================*/
+
+#FilterPanel{
+
+    background:white;
+
+    border:1px solid #E5E5E5;
+
+    border-radius:12px;
+
+}
+
+#FilterPanel QLabel{
+
+    font-weight:600;
+
+    color:#243042;
+
+}
+
+#FilterPanel QComboBox,
+#FilterPanel QDateEdit{
+
+    min-height:34px;
+
+    border:1px solid #DADADA;
+
+    border-radius:8px;
+
+    padding-left:8px;
+
+    background:white;
+
+}
+
+#FilterPanel QPushButton{
+
+    min-height:36px;
+
+    border-radius:8px;
+
+    font-weight:bold;
+
+}
+
+#FilterPanel QPushButton:hover{
+
+    border:1px solid #2E86DE;
+
 }

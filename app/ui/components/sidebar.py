@@ -1,40 +1,82 @@
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QPushButton,
+    QLabel,
     QVBoxLayout,
 )
 
 
 class Sidebar(QFrame):
 
-    def __init__(self):
+    pageChanged = Signal(int)
 
+    MENUS = [
+        ("🏠", "Dashboard"),
+        ("📥", "Downloads"),
+        ("📄", "Histórico"),
+        ("📊", "Relatórios"),
+        ("⚙", "Configurações"),
+        ("ℹ", "Sobre"),
+    ]
+
+    def __init__(self):
         super().__init__()
 
-        self.setFixedWidth(220)
-
-        self.setStyleSheet("""
-        background:#F5F5F5;
-        """)
+        self.setObjectName("Sidebar")
+        self.setFixedWidth(230)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(15, 20, 15, 20)
+        layout.setSpacing(8)
 
-        self.dashboard = QPushButton("Dashboard")
-        self.downloads = QPushButton("Downloads")
-        self.history = QPushButton("Histórico")
-        self.settings = QPushButton("Configurações")
-        self.reports = QPushButton("Relatórios")
-        self.about = QPushButton("Sobre")
+        logo = QLabel("🧾")
+        logo.setAlignment(Qt.AlignCenter)
+        logo.setObjectName("SidebarLogo")
 
-        for botao in (
-            self.dashboard,
-            self.downloads,
-            self.history,
-            self.settings,
-            self.reports,
-            self.about,
-        ):
-            botao.setMinimumHeight(45)
-            layout.addWidget(botao)
+        layout.addWidget(logo)
+        layout.addSpacing(20)
+
+        self.buttons = []
+
+        for index, (icon, text) in enumerate(self.MENUS):
+
+            button = QPushButton(f"{icon}   {text}")
+
+            button.setObjectName("SidebarButton")
+
+            button.setCursor(Qt.PointingHandCursor)
+
+            button.setMinimumHeight(48)
+
+            button.clicked.connect(
+                lambda checked=False, i=index: self.change_page(i)
+            )
+
+            layout.addWidget(button)
+
+            self.buttons.append(button)
 
         layout.addStretch()
+
+        version = QLabel("v0.3.1 Alpha")
+        version.setAlignment(Qt.AlignCenter)
+        version.setObjectName("SidebarVersion")
+
+        layout.addWidget(version)
+
+        self.change_page(0)
+
+    def change_page(self, index):
+
+        self.pageChanged.emit(index)
+
+        for i, button in enumerate(self.buttons):
+
+            if i == index:
+                button.setProperty("active", True)
+            else:
+                button.setProperty("active", False)
+
+            button.style().unpolish(button)
+            button.style().polish(button)

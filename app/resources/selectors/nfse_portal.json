@@ -1,0 +1,23 @@
+{
+    "portal": {
+        "url": "https://www.google.com"
+    },
+
+    "login": {
+        "username": "#username",
+        "password": "#password",
+        "button": "#btnLogin"
+    },
+
+    "consulta": {
+        "menu": "#menuConsulta",
+        "competencia": "#competencia",
+        "municipio": "#municipio",
+        "pesquisar": "#btnPesquisar"
+    },
+
+    "download": {
+        "xml": "#btnXML",
+        "pdf": "#btnPDF"
+    }
+}
