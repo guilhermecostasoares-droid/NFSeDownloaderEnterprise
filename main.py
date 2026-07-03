@@ -2,6 +2,7 @@ import sys
 
 from PySide6.QtWidgets import QApplication
 
+from app.ui.managers.theme_manager import ThemeManager
 from app.ui.windows.main_window import MainWindow
 
 
@@ -9,11 +10,11 @@ def main():
 
     app = QApplication(sys.argv)
 
-    app.setApplicationName("NFSe Downloader Enterprise")
+    ThemeManager.load()
 
-    janela = MainWindow()
+    window = MainWindow()
 
-    janela.show()
+    window.show()
 
     sys.exit(app.exec())
 

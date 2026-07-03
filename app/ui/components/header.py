@@ -33,7 +33,11 @@ class Header(QFrame):
 
         layout.addStretch()
 
-        self.themeButton = QPushButton("🌙")
+        self.themeButton = QPushButton("🌓")
+
+        from app.ui.managers.theme_manager import ThemeManager
+
+        self.themeButton.clicked.connect(ThemeManager.toggle)
 
         self.themeButton.setFixedSize(40,40)
 

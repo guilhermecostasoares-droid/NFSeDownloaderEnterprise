@@ -1,0 +1,31 @@
+QMainWindow{
+    background:white;
+}
+
+QWidget{
+    background:white;
+    color:#202020;
+    font-family:"Segoe UI";
+    font-size:10pt;
+}
+
+QFrame#DashboardCard{
+    background:white;
+    border-radius:12px;
+    border:1px solid #DADADA;
+}
+
+QPushButton{
+    background:#ECECEC;
+    border:none;
+    border-radius:8px;
+    padding:10px;
+}
+
+QPushButton:hover{
+    background:#DDDDDD;
+}
+
+QStatusBar{
+    background:#F5F5F5;
+}
