@@ -2,7 +2,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
 
-from app.core import container
+from app.core.service_container import container
 from app.ui.bridge.ui_event_bridge import UIEventBridge
 from app.ui.windows.main_window import MainWindow
 
