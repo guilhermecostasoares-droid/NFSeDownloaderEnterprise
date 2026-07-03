@@ -2,16 +2,18 @@ import sys
 
 from PySide6.QtWidgets import QApplication
 
-from app.ui.main_window import MainWindow
+from app.ui.windows.main_window import MainWindow
 
 
 def main():
+
     app = QApplication(sys.argv)
 
     app.setApplicationName("NFSe Downloader Enterprise")
 
-    window = MainWindow()
-    window.show()
+    janela = MainWindow()
+
+    janela.show()
 
     sys.exit(app.exec())
 
