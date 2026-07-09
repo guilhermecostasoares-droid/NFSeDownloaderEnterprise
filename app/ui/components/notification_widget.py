@@ -1,18 +1,14 @@
 from PySide6.QtCore import (
     QEasingCurve,
-    Property,
     QPropertyAnimation,
     QTimer,
 )
-
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QFrame,
     QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
     QPushButton,
-    QVBoxLayout,
 )
 
 

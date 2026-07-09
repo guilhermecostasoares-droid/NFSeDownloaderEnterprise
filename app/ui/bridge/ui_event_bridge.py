@@ -1,6 +1,6 @@
 from PySide6.QtCore import QObject, Signal
 
-from app.core import EventBus
+from app.core.event_bus import EventBus
 
 
 class UIEventBridge(QObject):

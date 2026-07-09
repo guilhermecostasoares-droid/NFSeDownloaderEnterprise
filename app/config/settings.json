@@ -5,7 +5,11 @@
     "pdf_folder": "downloads/pdf",
     "headless": false,
     "timeout": 30000,
+    "login_timeout": 300000,
+    "browser_channel": "msedge",
+    "sap_portal_url": "https://portallogistica.arcelormittal.com.br/sap/bc/ui5_ui5/SAP/ZBMTM_COLL_PORT/index.html?sap-client=310&sap-language=PT",
     "max_threads": 3,
+    "api_interval": 2.5,
     "auto_download_pdf": true,
     "auto_download_xml": true,
     "save_logs": true,
@@ -14,5 +18,8 @@
     "window": {
         "width": 1500,
         "height": 900
-    }
+    },
+    "certificate_path": "",
+    "adn_last_nsu": 0,
+    "management_adn_last_nsu": 0
 }

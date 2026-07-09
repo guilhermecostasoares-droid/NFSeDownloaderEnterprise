@@ -1,5 +1,4 @@
-from app.core import EventBus
-from app.database import Database
+from app.core.event_bus import EventBus
 
 
 class DashboardService:
@@ -8,7 +7,7 @@ class DashboardService:
 
     # ==========================================================
 
-    def __new__(cls):
+    def __new__(cls, *_args, **_kwargs):
 
         if cls._instance is None:
 
@@ -18,13 +17,12 @@ class DashboardService:
 
     # ==========================================================
 
-    def __init__(self):
+    def __init__(self, repository):
 
         if hasattr(self, "_initialized"):
             return
 
-        self.db = Database()
-
+        self.repository = repository
         self.bus = EventBus()
 
         self._initialized = True
@@ -33,58 +31,26 @@ class DashboardService:
 
     def refresh(self):
 
-        total_xml = self.db.query("""
-
-            SELECT COUNT(*)
-
-            FROM downloads
-
-            WHERE xml = 1
-
-        """)[0][0]
-
-        total_pdf = self.db.query("""
-
-            SELECT COUNT(*)
-
-            FROM downloads
-
-            WHERE pdf = 1
-
-        """)[0][0]
-
-        total_downloads = self.db.query("""
-
-            SELECT COUNT(*)
-
-            FROM downloads
-
-        """)[0][0]
-
-        total_errors = self.db.query("""
-
-            SELECT COUNT(*)
-
-            FROM downloads
-
-            WHERE status='Erro'
-
-        """)[0][0]
+        statistics = self.statistics()
 
         self.bus.publish(
 
             "dashboard",
 
-            {
-
-                "xml": total_xml,
-
-                "pdf": total_pdf,
-
-                "downloads": total_downloads,
-
-                "errors": total_errors,
-
-            },
+            statistics,
 
         )
+
+        return statistics
+
+    # ==========================================================
+
+    def statistics(self):
+
+        return self.repository.dashboard_statistics()
+
+    # ==========================================================
+
+    def recent_downloads(self, limit=20):
+
+        return self.repository.last(limit)

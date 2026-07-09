@@ -1,0 +1,31 @@
+[project]
+name = "expedire-enterprise"
+version = "1.0.0"
+description = "Aplicativo desktop para emissão, gestão e download de NFS-e"
+readme = "README.md"
+requires-python = ">=3.11"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["app", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501", "F401", "UP038", "B007", "F841"]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/manual/*" = ["T201"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["app"]
+ignore_missing_imports = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+check_untyped_defs = false
+disallow_untyped_defs = false
+
+[tool.unittest]
+# Descoberta padrão: python -m unittest discover -s tests

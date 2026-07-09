@@ -1,9 +1,8 @@
-from datetime import datetime
-from pathlib import Path
 import logging
+from pathlib import Path
 
-from app.core import EventBus
-from app.core import LogEvent
+from app.core.event_bus import EventBus
+from app.core.events import LogEvent
 
 
 class LoggerService:

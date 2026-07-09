@@ -23,6 +23,7 @@ class BrowserSession:
     def __init__(
         self,
         browser: Browser,
+        download_folder="downloads",
     ):
 
         self.browser = browser
@@ -31,9 +32,9 @@ class BrowserSession:
 
         self.page: Page | None = None
 
-        self.download_folder = Path("downloads")
+        self.download_folder = Path(download_folder)
 
-        self.download_folder.mkdir(exist_ok=True)
+        self.download_folder.mkdir(parents=True, exist_ok=True)
 
     # =====================================================
 

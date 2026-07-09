@@ -1,5 +1,6 @@
 from pathlib import Path
 import sqlite3
+import threading
 
 from .migrations import Migrations
 
@@ -41,6 +42,7 @@ class Database:
         )
 
         self.connection = None
+        self._lock = threading.Lock()
 
         self.connect()
 
@@ -55,7 +57,8 @@ class Database:
         if self.connection is None:
 
             self.connection = sqlite3.connect(
-                self.database_file
+                self.database_file,
+                check_same_thread=False,
             )
 
             self.connection.row_factory = sqlite3.Row
@@ -77,17 +80,14 @@ class Database:
         sql,
         parameters=(),
     ):
-
-        cursor = self.connection.cursor()
-
-        cursor.execute(
-            sql,
-            parameters,
-        )
-
-        self.connection.commit()
-
-        return cursor
+        with self._lock:
+            cursor = self.connection.cursor()
+            cursor.execute(
+                sql,
+                parameters,
+            )
+            self.connection.commit()
+            return cursor
 
     # ==========================================================
 
@@ -96,30 +96,25 @@ class Database:
         sql,
         parameters=(),
     ):
-
-        cursor = self.connection.cursor()
-
-        cursor.execute(
-            sql,
-            parameters,
-        )
-
-        return cursor.fetchall()
+        with self._lock:
+            cursor = self.connection.cursor()
+            cursor.execute(
+                sql,
+                parameters,
+            )
+            return cursor.fetchall()
 
     # ==========================================================
 
     def cursor(self):
-
         return self.connection.cursor()
 
     # ==========================================================
 
     def commit(self):
-
-        self.connection.commit()
-
-    # ==========================================================
+        with self._lock:
+            self.connection.commit()
 
     def rollback(self):
-
-        self.connection.rollback()
+        with self._lock:
+            self.connection.rollback()

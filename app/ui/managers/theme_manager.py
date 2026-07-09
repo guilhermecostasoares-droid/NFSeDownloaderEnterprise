@@ -1,6 +1,5 @@
-from PySide6.QtWidgets import QApplication
-
 from app.core.resource_manager import ResourceManager
+from PySide6.QtWidgets import QApplication
 
 
 class ThemeManager:
@@ -18,7 +17,7 @@ class ThemeManager:
         if not path.exists():
             return
 
-        with open(path, "r", encoding="utf8") as f:
+        with open(path, encoding="utf8") as f:
             QApplication.instance().setStyleSheet(f.read())
 
     @classmethod

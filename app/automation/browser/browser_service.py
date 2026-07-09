@@ -1,5 +1,4 @@
 from pathlib import Path
-from typing import Optional
 
 from playwright.sync_api import Download
 
@@ -158,7 +157,7 @@ class BrowserService:
     def save_download(
         self,
         download: Download,
-        file_name: Optional[str] = None,
+        file_name: str | None = None,
     ) -> str:
 
         if file_name is None:

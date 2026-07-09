@@ -1,8 +1,7 @@
-from app.automation.browser.playwright_manager import PlaywrightManager
-from app.automation.browser.browser_session import BrowserSession
 from app.automation.browser.browser_service import BrowserService
+from app.automation.browser.browser_session import BrowserSession
+from app.automation.browser.playwright_manager import PlaywrightManager
 from app.automation.nfse.login_service import LoginService
-
 
 manager = PlaywrightManager()
 

@@ -2,9 +2,9 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QFrame,
+    QHBoxLayout,
     QLabel,
     QPushButton,
-    QHBoxLayout,
     QVBoxLayout,
 )
 
@@ -47,7 +47,7 @@ class Header(QFrame):
 
         tituloLayout = QVBoxLayout()
 
-        self.title = QLabel("NFSe Downloader Enterprise")
+        self.title = QLabel("Expedire Enterprise")
 
         self.title.setObjectName("HeaderTitle")
 

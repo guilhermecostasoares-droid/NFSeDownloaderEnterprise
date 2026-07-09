@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><title>NFS-e Emitidas</title></head>
+<body>
+  <input id="person" type="search" placeholder="Pesquisar pessoa física ou jurídica">
+  <form id="dates">
+    <label>Data inicial <input id="DataInicial" name="DataInicial" type="date"></label>
+    <label>Data final <input id="DataFinal" name="DataFinal" type="date"></label>
+    <button type="button" id="filter">Filtrar</button>
+  </form>
+  <table class="table"><tbody>
+    <tr id="invoice" hidden data-chave="criptografada">
+      <td>15/06/2026</td>
+      <td>Empresa Tomadora Ltda.</td>
+      <td class="td-opcoes">
+        <div class="menu-suspenso-tabela">
+          <a class="icone-trigger" href="javascript:void(0)">Ações</a>
+          <div class="list-group menu-content" style="display:none">
+            <a class="list-group-item" href="/EmissorNacional/Notas/Download/NFSe/31362071225284506000443260000000012326060003348089">Download XML</a>
+            <a class="list-group-item" href="/EmissorNacional/Notas/Download/DANFSe/31362071225284506000443260000000012326060003348089">Download DANFS-e</a>
+          </div>
+        </div>
+      </td>
+    </tr>
+  </tbody></table>
+  <script>
+    document.getElementById('filter').addEventListener('click', () => {
+      document.getElementById('invoice').hidden =
+        document.getElementById('DataInicial').value !== '2026-06-15' ||
+        document.getElementById('DataFinal').value !== '2026-06-15';
+    });
+    document.querySelector('.icone-trigger').addEventListener('click', () => {
+      document.querySelector('.menu-content').style.display = 'block';
+      const xml = document.querySelector("a[href*='/Download/NFSe/']");
+      const pdf = document.querySelector("a[href*='/Download/DANFSe/']");
+      xml.href = 'data:application/xml,%3CNFSe%3E000123%3C%2FNFSe%3E';
+      xml.download = 'nota.xml';
+      pdf.href = 'data:application/pdf,PDF-000123';
+      pdf.download = 'nota.pdf';
+    });
+  </script>
+</body>
+</html>

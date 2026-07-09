@@ -8,13 +8,15 @@ class LoginService:
     Responsável pelo login no portal NFSe.
     """
 
-    def __init__(self, browser: BrowserService):
-
+    def __init__(
+        self,
+        browser: BrowserService,
+        logger: LoggerService | None = None,
+        selector: SelectorService | None = None,
+    ):
         self.browser = browser
-
-        self.logger = LoggerService()
-
-        self.selector = SelectorService()
+        self.logger = logger or LoggerService()
+        self.selector = selector or SelectorService()
 
     # =====================================================
 

@@ -1,4 +1,3 @@
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 
@@ -8,9 +7,27 @@ class ReportsPage(QWidget):
         super().__init__()
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setSpacing(12)
 
-        titulo = QLabel("Relatórios")
+        title = QLabel("Relatórios")
+        title.setStyleSheet("font-size: 22px; font-weight: bold;")
+        layout.addWidget(title)
 
-        titulo.setAlignment(Qt.AlignCenter)
+        help_text = QLabel(
+            "Exportações detalhadas de gestão e downloads estão disponíveis na tela "
+            "Gestão. Use os botões de exportação para gerar planilhas com os filtros "
+            "aplicados na grade."
+        )
+        help_text.setWordWrap(True)
+        layout.addWidget(help_text)
 
-        layout.addWidget(titulo)
+        history = QLabel(
+            "O histórico de execuções de download fica na tela Histórico, "
+            "com status, caminhos dos arquivos e detalhes por NFS-e."
+        )
+        history.setWordWrap(True)
+        history.setStyleSheet("color: #666;")
+        layout.addWidget(history)
+
+        layout.addStretch()

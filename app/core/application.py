@@ -64,8 +64,7 @@ class ApplicationManager:
             )
 
         else:
-
-            print(
+            self.container.logger.warning(
                 f"Tema '{theme}' não encontrado."
             )
 
@@ -79,7 +78,10 @@ class ApplicationManager:
 
     def _create_window(self):
 
-        self.window = MainWindow()
+        self.window = MainWindow(
+            container=self.container,
+            bridge=self.bridge,
+        )
 
         window_config = self.container.config.get(
             "window",

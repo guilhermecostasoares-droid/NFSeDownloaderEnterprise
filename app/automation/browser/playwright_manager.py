@@ -18,6 +18,7 @@ class PlaywrightManager:
     def start(
         self,
         headless=False,
+        channel="msedge",
     ):
 
         if self.playwright:
@@ -26,17 +27,22 @@ class PlaywrightManager:
 
         self.playwright = sync_playwright().start()
 
-        self.browser = self.playwright.chromium.launch(
+        options = {
+            "headless": headless,
+            "args": ["--start-maximized"],
+        }
 
-            headless=headless,
-
-            args=[
-
-                "--start-maximized",
-
-            ],
-
-        )
+        try:
+            self.browser = self.playwright.chromium.launch(
+                channel=channel,
+                **options,
+            )
+            self.channel_used = channel
+        except Exception:
+            # Fallback para instalações sem Edge. Usuário/senha e GOV.BR
+            # continuam funcionando no Chromium fornecido pelo Playwright.
+            self.browser = self.playwright.chromium.launch(**options)
+            self.channel_used = "chromium"
 
     # =====================================================
 

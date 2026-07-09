@@ -1,9 +1,9 @@
 from datetime import datetime
 
+from app.core.service_container import container
 from app.models import Download
-from app.repositories import DownloadRepository
 
-repo = DownloadRepository()
+repo = container.download_repository
 
 download = Download(
     municipio="João Monlevade",

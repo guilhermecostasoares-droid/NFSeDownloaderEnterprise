@@ -30,21 +30,47 @@ class DownloadRepository(BaseRepository):
                 municipio,
                 xml,
                 pdf,
+                upload,
                 status,
                 tempo,
                 data_execucao
+                , numero_nfse
+                , chave_acesso
+                , nota_cliente
+                , data_nf_cliente
+                , arquivo_origem
+                , xml_path
+                , pdf_path
+                , detalhes
+                , data_emissao
+                , upload_status
             )
-            VALUES (?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 download.municipio,
                 download.xml_int,
                 download.pdf_int,
+                download.upload_int,
                 download.status,
                 download.tempo,
                 download.data_execucao.isoformat()
                 if download.data_execucao
                 else None,
+                download.numero_nfse,
+                download.chave_acesso,
+                download.nota_cliente,
+                download.data_nf_cliente.isoformat()
+                if download.data_nf_cliente
+                else None,
+                download.arquivo_origem,
+                download.xml_path,
+                download.pdf_path,
+                download.detalhes,
+                download.data_emissao.isoformat()
+                if download.data_emissao
+                else None,
+                download.upload_status,
             ),
         )
 
@@ -117,3 +143,32 @@ class DownloadRepository(BaseRepository):
             for row in rows
 
         ]
+
+    # ======================================================
+    # Indicadores da Dashboard
+    # ======================================================
+
+    def dashboard_statistics(self):
+
+        row = self.query(
+            """
+            SELECT
+                COALESCE(SUM(CASE WHEN xml = 1 THEN 1 ELSE 0 END), 0) AS xml,
+                COALESCE(SUM(CASE WHEN pdf = 1 THEN 1 ELSE 0 END), 0) AS pdf,
+                COALESCE(SUM(
+                    CASE
+                        WHEN DATE(data_execucao) = DATE('now', 'localtime')
+                        THEN 1 ELSE 0
+                    END
+                ), 0) AS downloads,
+                COALESCE(SUM(CASE WHEN status = 'Erro' THEN 1 ELSE 0 END), 0) AS errors
+            FROM downloads
+            """
+        )[0]
+
+        return {
+            "xml": row["xml"],
+            "pdf": row["pdf"],
+            "downloads": row["downloads"],
+            "errors": row["errors"],
+        }

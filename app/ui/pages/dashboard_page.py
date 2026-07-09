@@ -14,10 +14,15 @@ from app.ui.components.dashboard_log import DashboardLog
 
 class DashboardPage(QWidget):
 
-    def __init__(self):
+    def __init__(self, controller, bridge):
         super().__init__()
 
+        self.controller = controller
+        self.bridge = bridge
+
         self._build_ui()
+        self._connect_events()
+        self.refresh()
 
     # ==========================================================
     # Interface
@@ -48,31 +53,31 @@ class DashboardPage(QWidget):
         grid.setSpacing(15)
 
         self.card_xml = DashboardCard(
-            "XML Baixados",
-            "📄",
-            "#2E86DE",
-            "0",
+            title="XML Baixados",
+            value="0",
+            icon="📄",
+            color="#2E86DE",
         )
 
         self.card_pdf = DashboardCard(
-            "PDF Baixados",
-            "📑",
-            "#27AE60",
-            "0",
+            title="PDF Baixados",
+            value="0",
+            icon="📑",
+            color="#27AE60",
         )
 
         self.card_downloads = DashboardCard(
-            "Downloads Hoje",
-            "⬇",
-            "#F39C12",
-            "0",
+            title="Downloads Hoje",
+            value="0",
+            icon="⬇",
+            color="#F39C12",
         )
 
         self.card_errors = DashboardCard(
-            "Erros",
-            "⚠",
-            "#E74C3C",
-            "0",
+            title="Erros",
+            value="0",
+            icon="⚠",
+            color="#E74C3C",
         )
 
         grid.addWidget(self.card_xml, 0, 0)
@@ -149,6 +154,76 @@ class DashboardPage(QWidget):
 
     # ==========================================================
     # API
+    # ==========================================================
+
+    def _connect_events(self):
+
+        self.bridge.dashboard_changed.connect(
+            self._update_statistics
+        )
+
+        self.bridge.dashboard_refresh.connect(
+            self.refresh
+        )
+
+        self.bridge.log_received.connect(
+            self._append_log
+        )
+
+    # ==========================================================
+
+    def refresh(self):
+
+        self._update_statistics(
+            self.controller.refresh()
+        )
+
+        self._update_downloads(
+            self.controller.recent_downloads()
+        )
+
+    # ==========================================================
+
+    def _update_statistics(self, data):
+
+        self.card_xml.setValue(data.get("xml", 0))
+        self.card_pdf.setValue(data.get("pdf", 0))
+        self.card_downloads.setValue(data.get("downloads", 0))
+        self.card_errors.setValue(data.get("errors", 0))
+
+    # ==========================================================
+
+    def _update_downloads(self, downloads):
+
+        self.table.setRowCount(0)
+
+        for download in downloads:
+
+            execution_date = download.data_execucao
+
+            if hasattr(execution_date, "strftime"):
+                execution_date = execution_date.strftime("%d/%m/%Y %H:%M")
+
+            self.add_download(
+                (
+                    execution_date or "",
+                    download.municipio,
+                    "Sim" if download.xml else "Não",
+                    "Sim" if download.pdf else "Não",
+                    download.status,
+                    f"{download.tempo:.2f}s",
+                )
+            )
+
+    # ==========================================================
+
+    def _append_log(self, event):
+
+        level = str(getattr(event, "level", "INFO")).lower()
+        message = str(getattr(event, "payload", event))
+        handler = getattr(self.logs, level, self.logs.info)
+        handler(message)
+
     # ==========================================================
 
     def add_download(self, values):

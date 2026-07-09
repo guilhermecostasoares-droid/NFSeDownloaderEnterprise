@@ -1,12 +1,9 @@
 import sys
 
-from PySide6.QtWidgets import QApplication
-
-from app.core import EventBus
-from app.core import LogEvent
-
+from app.core.event_bus import EventBus
+from app.core.events import LogEvent
 from app.ui.bridge import UIEventBridge
-
+from PySide6.QtWidgets import QApplication
 
 app = QApplication(sys.argv)
 

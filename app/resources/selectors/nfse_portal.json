@@ -1,12 +1,12 @@
 {
     "portal": {
-        "url": "https://www.google.com"
+        "url": "https://www.nfse.gov.br/EmissorNacional/Notas/Emitidas"
     },
 
     "login": {
-        "username": "#username",
-        "password": "#password",
-        "button": "#btnLogin"
+        "username": "#Inscricao",
+        "password": "#Senha",
+        "button": "button[type='submit']"
     },
 
     "consulta": {

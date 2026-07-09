@@ -2,16 +2,21 @@ import sys
 
 from PySide6.QtWidgets import QApplication
 
-from app.core import ApplicationManager
+from app.core.application import ApplicationManager
 
 
 def main():
 
     app = QApplication(sys.argv)
 
-    ApplicationManager(app)
+    manager = ApplicationManager(app)
 
-    sys.exit(app.exec())
+    exit_code = app.exec()
+
+    # Mantém o gerenciador (e a janela principal) vivo durante todo o loop Qt.
+    del manager
+
+    sys.exit(exit_code)
 
 
 if __name__ == "__main__":

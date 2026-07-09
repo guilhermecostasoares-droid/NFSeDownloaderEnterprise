@@ -1,8 +1,8 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
-    QPushButton,
     QLabel,
+    QPushButton,
     QVBoxLayout,
 )
 
@@ -14,6 +14,8 @@ class Sidebar(QFrame):
     MENUS = [
         ("🏠", "Dashboard"),
         ("📥", "Downloads"),
+        ("NF", "Emissor"),
+        ("🗂", "Gestão"),
         ("📄", "Histórico"),
         ("📊", "Relatórios"),
         ("⚙", "Configurações"),
@@ -40,21 +42,12 @@ class Sidebar(QFrame):
         self.buttons = []
 
         for index, (icon, text) in enumerate(self.MENUS):
-
             button = QPushButton(f"{icon}   {text}")
-
             button.setObjectName("SidebarButton")
-
             button.setCursor(Qt.PointingHandCursor)
-
             button.setMinimumHeight(48)
-
-            button.clicked.connect(
-                lambda checked=False, i=index: self.change_page(i)
-            )
-
+            button.clicked.connect(lambda checked=False, i=index: self.change_page(i))
             layout.addWidget(button)
-
             self.buttons.append(button)
 
         layout.addStretch()
@@ -68,15 +61,9 @@ class Sidebar(QFrame):
         self.change_page(0)
 
     def change_page(self, index):
-
         self.pageChanged.emit(index)
 
         for i, button in enumerate(self.buttons):
-
-            if i == index:
-                button.setProperty("active", True)
-            else:
-                button.setProperty("active", False)
-
+            button.setProperty("active", i == index)
             button.style().unpolish(button)
             button.style().polish(button)

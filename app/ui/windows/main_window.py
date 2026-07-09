@@ -8,21 +8,24 @@ from PySide6.QtWidgets import (
 from app.ui.components.header import Header
 from app.ui.components.sidebar import Sidebar
 from app.ui.components.statusbar import AppStatusBar
-
 from app.ui.managers.navigation_manager import NavigationManager
-
+from app.ui.pages.about_page import AboutPage
 from app.ui.pages.dashboard_page import DashboardPage
 from app.ui.pages.downloads_page import DownloadsPage
 from app.ui.pages.history_page import HistoryPage
+from app.ui.pages.issuer_page import IssuerPage
+from app.ui.pages.management_page import ManagementPage
 from app.ui.pages.reports_page import ReportsPage
 from app.ui.pages.settings_page import SettingsPage
-from app.ui.pages.about_page import AboutPage
 
 
 class MainWindow(QMainWindow):
 
-    def __init__(self):
+    def __init__(self, container, bridge):
         super().__init__()
+
+        self.container = container
+        self.bridge = bridge
 
         self._configure_window()
         self._create_ui()
@@ -36,7 +39,7 @@ class MainWindow(QMainWindow):
     # ==========================================================
 
     def _configure_window(self):
-        self.setWindowTitle("NFSe Downloader Enterprise")
+        self.setWindowTitle("Expedire Enterprise")
         self.resize(1500, 900)
 
     # ==========================================================
@@ -82,11 +85,26 @@ class MainWindow(QMainWindow):
     def _create_pages(self):
 
         self.pages = {
-            "dashboard": DashboardPage(),
-            "downloads": DownloadsPage(),
-            "history": HistoryPage(),
+            "dashboard": DashboardPage(
+                controller=self.container.dashboard_controller,
+                bridge=self.bridge,
+            ),
+            "downloads": DownloadsPage(
+                controller=self.container.download_controller,
+            ),
+            "issuer": IssuerPage(
+                controller=self.container.issue_controller,
+            ),
+            "management": ManagementPage(
+                controller=self.container.management_controller,
+            ),
+            "history": HistoryPage(
+                controller=self.container.download_controller,
+            ),
             "reports": ReportsPage(),
-            "settings": SettingsPage(),
+            "settings": SettingsPage(
+                config=self.container.config,
+            ),
             "about": AboutPage(),
         }
 
@@ -121,3 +139,12 @@ class MainWindow(QMainWindow):
 
         if dashboard and hasattr(dashboard, "refresh"):
             dashboard.refresh()
+
+    def closeEvent(self, event):
+        downloads = self.get_page("downloads")
+        if downloads:
+            downloads.shutdown()
+        issuer = self.get_page("issuer")
+        if issuer:
+            issuer.shutdown()
+        event.accept()

@@ -5,12 +5,23 @@ __pycache__/
 *.py[cod]
 *.pyo
 *.pyd
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+htmlcov/
+.coverage
 
 # ==========================
 # Ambiente Virtual
 # ==========================
 venv/
 .env
+.env.*
+
+# ==========================
+# Configuração local
+# ==========================
+app/config/settings.local.json
 
 # ==========================
 # Logs
@@ -21,26 +32,44 @@ logs/
 # ==========================
 # Banco de Dados
 # ==========================
+database/
 *.db
 *.sqlite
 *.sqlite3
 
 # ==========================
-# VS Code
+# Downloads e artefatos fiscais
 # ==========================
-.vscode/
+downloads/
+reports/
+*.pfx
+*.p12
 
 # ==========================
-# PyInstaller
+# Build / distribuição
 # ==========================
 build/
 dist/
 *.spec
+*.exe
 
 # ==========================
-# Arquivos Temporários
+# Dados temporários
 # ==========================
 temp/
+.tmp/
+*.inspect.ndjson
+tools/node_modules/
+
+# ==========================
+# IDE
+# ==========================
+.vscode/
+.idea/
+
+# ==========================
+# VS Code (legado)
+# ==========================
 
 # ==========================
 # Windows

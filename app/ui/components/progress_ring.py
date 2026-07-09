@@ -1,15 +1,13 @@
 from PySide6.QtCore import (
-    Qt,
     QRectF,
+    Qt,
 )
-
 from PySide6.QtGui import (
     QColor,
     QFont,
     QPainter,
     QPen,
 )
-
 from PySide6.QtWidgets import QWidget
 
 

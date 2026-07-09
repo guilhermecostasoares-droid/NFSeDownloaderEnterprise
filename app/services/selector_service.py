@@ -2,10 +2,10 @@ import json
 from pathlib import Path
 
 from app.models import (
-    PortalConfig,
-    LoginConfig,
     ConsultaConfig,
     DownloadConfig,
+    LoginConfig,
+    PortalConfig,
 )
 
 
@@ -24,19 +24,28 @@ class SelectorService:
             / "nfse_portal.json"
         )
 
+        self.data = self.load_data()
+
         self.portal = self.load()
+
+    # =====================================================
+
+    def load_data(self):
+
+        with open(self.file, encoding="utf-8") as file:
+            return json.load(file)
+
+    # =====================================================
+
+    def get(self, section, key, default=None):
+
+        return self.data.get(section, {}).get(key, default)
 
     # =====================================================
 
     def load(self) -> PortalConfig:
 
-        with open(
-            self.file,
-            "r",
-            encoding="utf-8",
-        ) as file:
-
-            data = json.load(file)
+        data = self.data
 
         return PortalConfig(
 
