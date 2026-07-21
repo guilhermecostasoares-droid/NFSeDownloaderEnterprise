@@ -17,12 +17,12 @@ class DashboardService:
 
     # ==========================================================
 
-    def __init__(self, repository):
+    def __init__(self, service_invoice_repository):
 
         if hasattr(self, "_initialized"):
             return
 
-        self.repository = repository
+        self.service_invoice_repository = service_invoice_repository
         self.bus = EventBus()
 
         self._initialized = True
@@ -47,10 +47,10 @@ class DashboardService:
 
     def statistics(self):
 
-        return self.repository.dashboard_statistics()
+        return self.service_invoice_repository.dashboard_statistics()
 
     # ==========================================================
 
-    def recent_downloads(self, limit=20):
+    def recent_records(self, limit=15):
 
-        return self.repository.last(limit)
+        return self.service_invoice_repository.last(limit)

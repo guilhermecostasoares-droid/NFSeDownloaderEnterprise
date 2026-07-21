@@ -1,0 +1,352 @@
+Fonte: C:\Users\user\Downloads\Interfaces dos Terminais.pdf
+Paginas: 8
+
+--- PAGE 1 ---
+Interfaces dos Terminais 
+ 
+Arcelor - 
+Terminais.postman_collection.json
+ 
+ 
+1 - Layout GERAL das Operações 
+1.1 - Campos da Request Json 
+TAG SIGNIFICADO FORMATO EXEMPLO 
+Origem Qual sistema está enviando a mensagem TERMINAL TERMINAL 
+Operação Qual é a Operação desejada Char 1 R 
+Data da Operação Data do envio da mensagem AAAAMMDD 20230831 
+Terminal Qual terminal enviou a mensagem TERMINAL TERMINAL 
+Nó Qual é o nó que enviou a mensagem Char 10 BMG-TERMINAL 
+Nota Fiscal Número da Nota Fiscal sem série Num 9 123456789 
+Transporte Número do Transporte ArcelorMittal Num 10 10797405 
+Placa Placa do véiculo/Número do vagão Char 20 AAA-1234 
+DataNotaFiscal Data de emissão da Nota Fiscal AAAAMMDD 20230831 
+AgRe Ag = Nota de Armazenagem / Re = Nota de Venda Char 2 AG ou RE 
+Material Material componente da NF Char 18 123456 
+Lote Lote do Material Char 10 L5421BM123 
+Quantidade Quantidade do Lote Num 10, 2 casas decimais 1,20 ou 2000,00 
+UnidadeMedida Unidade de Venda do Lote da NF Char 3 TO ou KG ou PC 
+PesoBruto Peso Num 10, 2 casas decimais 1,20 ou 2000,00 
+UnidadePeso Unidade do Peso Char 3 KG ou TO 
+Bloquear Flag Char 1 X 
+MotivoBloqueio Motivo enviado na operação B Num 3 001 
+Observacao Descrição associada ao Motivo Char 30 Nota fiscal bloqueada 
+ 
+1.2 - Campos da Response Json  
+As operações C e M recebem dados relevantes. 
+As demais operações recebem apenas os campos Status (OK / NOK) e Erro, as demais tags são enviadas vazias. 
+TAG SIGNIFICADO FORMATO EXEMPLO 
+Nota Fiscal Número da Nota Fiscal sem série Num 9 123456789 
+Status Status do processamento Char 3 OK / NOK 
+Erro Mensagem de Erro caso aconteça Char 100 Texto simples 
+Transporte Número do Transporte ArcelorMittal Num 10 10797405 
+Remessa Número da Remessa SAP Char 10  1234567890 
+AgRe Ag = Nota de Armazenagem / Re = Nota de Venda Char 2 AG ou RE 
+Material Material componente da NF Char 18 123456 
+Lote Lote do Material Char 10 L5421BM123 
+DataNotaFiscal Data de emissão da Nota Fiscal AAAAMMDD 20230831 
+AgReferencia Ag = Armazenagem / Re = Venda Char 2 AG ou RE 
+Quantidade Quantidade do Lote Num 10, 2 casas decimais 1,20 ou 2000,00 
+UnidadeMedida Unidade de Venda do Lote da NF Char 3 TO ou KG ou PC 
+Recebimento Flag X  
+DataRecebimento Data da Operação R AAAAMMDD 20230831 
+UsuarioRecebimento Usuário que executou a Operação R TERMINAL TERMINAL 
+Expedicao Flag X  
+--- PAGE 2 ---
+DataExpedicao Data da Operação E AAAAMMDD 20230831 
+UsuarioExpedicao Usuário que executou a Operação E TERMINAL TERMINAL 
+Bloqueio Flag X  
+DataBloqueio Data da Operação B AAAAMMDD 20230831 
+UsuarioBloqueio Usuário que executou a Operação B TERMINAL TERMINAL 
+MotivoBloqueio Motivo usado na Operação B Num 3 001 
+Observacao Descrição da Operação B Char 30 Nota fiscal bloqueada 
+DataDesbloqueio Data de desbloqueio caso exista AAAAMMDD 20230831 
+StatusNotaFiscal Status atual da NF (Recebida, Expedida, Bloqueada,  
+Não Recebida) 
+Char 15 RECEBIDA 
+Placa Placa do véiculo/Número do vagão Char 20 AAA-1234 
+Motivo Motivo usado na Operação M Num 3 001 
+Descricao Descrição da Operação M Char 30 Nota fiscal bloqueada 
+ 
+Endpoint: https://integrationqas.arcelormittal.com.br/RESTAdapter/TERMINAIS/ImportacaoEmMassa 
+Todas as operações utilizam o mesmo input e mesmo output. O que as diferencia é a OPERAÇÃO informada e os 
+campos que são enviados em cada operação. 
+Terminais parametrizados para o Terminal na ArcelorMittal: 
+TERMINAL NÓ CIDADE 
+TERMINAL BMG-TERMINAL CONTAGEM 
+TERMINAL 2 BSP-TERMINAL2 BETIM 
+TERMINAL 3   SÃO PAULO 
+ 
+A mensagem do Terminal deve vir SEMPRE com este identificador Terminal / Nó nas tags próprias onde for exigido 
+(detalhamento abaixo) para que saibamos de qual unidade específica está vindo a informação. 
+A Tag “Origem” sempre deve vir com o identificador “TERMINAL”. 
+Só se pode informar uma operação por mensagem. Não é permitido mesclar operações. 
+2 - Detalhamento de cada Operação 
+2.1 - Operação M 
+A operação M é uma API síncrona que vai receber a request e responder os Motivos de Bloqueio cadastrados na 
+tabela de parâmetros a Arcelor para que sejam utilizados na informação de Bloqueio de Lotes do Parceiro, quando 
+acionada a Operação B (descrição mais a frente neste documento). 
+Request Json: - Sem campos obrigatórios 
+{ 
+    "Origem": "TERMINAL", 
+    "Rows": [ 
+        { 
+            "Operacao": "M", 
+        } 
+    ] 
+} 
+ 
+Response Json: - Sem campos obrigatórios 
+--- PAGE 3 ---
+{ 
+  "Rows": [ 
+    { 
+      "Motivo": "001", 
+      "Descricao": "NF BLOQUEADA" 
+    } 
+    { 
+      "Motivo": "002", 
+      "Descricao": "Material Danificado" 
+    } 
+    { 
+      "Motivo": "003", 
+      "Descricao": "Etiqueta Ilegível" 
+    } 
+  ] 
+} 
+ 
+2.2 - Operação R 
+A operação R sinaliza para a ArcelorMittal o Recebimento de uma Nota Fiscal, indicando os lotes componentes que 
+foram validados fisicamente e recebidos no Terminal destinatário.  
+É a confirmação da chegada Física dos lotes no Terminal e deve ser enviada assim que a Nota Fiscal for recepcionada 
+no WMS. 
+Request Json: - Campos obrigatórios em vermelho  
+{ 
+    "Origem": "TERMINAL", 
+    "Rows": [ 
+        { 
+            "Operacao": "R", 
+            "DataOperacao": "20230831", 
+            "Terminal": "TERMINAL", 
+            "No": " BMG-TERMINAL", 
+            "NotaFiscal": "001330088", 
+            "Transporte": "6101731874", 
+            "Placa": "AAA-1234", 
+            "DataNotaFiscal": "20230814", 
+            "AgRe": "RE", 
+            "Material": "107338", 
+            "Lote": "0000006932", 
+            "Quantidade": "1.20", 
+            "UnidadeMedida": "KG", 
+            "PesoBruto": "", 
+            "UnidadePeso": "",             
+            "Bloquear": "", 
+            "MotivoBloqueio": "", 
+            "Observacao": "" 
+        } 
+    ] 
+--- PAGE 4 ---
+} 
+ 
+Response Json:  
+Sucesso: 
+{ 
+  "Rows": [ 
+    { 
+      "Status": "OK", 
+      "Erro": "Dados Recebidos. Processamento sendo realizado", 
+    } 
+  ] 
+} 
+ 
+Erro: 
+{ 
+  "Rows": [ 
+    { 
+      "Status": "NOK", 
+      "Erro": "Existe mais de uma Operação. Informar somente uma!", 
+    } 
+  ] 
+} 
+ 
+Operação E 
+A operação E sinaliza para a ArcelorMittal a Expedição da Nota Fiscal foi realizada pelo Terminal ao cliente final. 
+É a confirmação da saída Física dos lotes no Terminal e deve ser enviada assim que a Nota Fiscal for expedida no 
+WMS. 
+ 
+Request Json: - Campos obrigatórios em vermelho  
+{ 
+    "Origem": "TERMINAL", 
+    "Rows": [ 
+        { 
+            "Operacao": "E", 
+            "DataOperacao": "20230831", 
+            "Terminal": "TERMINAL", 
+            "No": " BMG-TERMINAL", 
+            "NotaFiscal": "001330088", 
+            "Transporte": "", 
+            "Placa": "", 
+            "DataNotaFiscal": "", 
+            "AgRe": "", 
+            "Material": "107338", 
+            "Lote": "0000006932", 
+            "Quantidade": "1.20", 
+--- PAGE 5 ---
+            "UnidadeMedida": "KG", 
+            "PesoBruto": "", 
+            "UnidadePeso": "",             
+            "Bloquear": "", 
+            "MotivoBloqueio": "", 
+            "Observacao": "" 
+        } 
+    ] 
+} 
+ 
+Response Json:  
+Sucesso: 
+{ 
+  "Rows": [ 
+    { 
+      "Status": "OK", 
+      "Erro": "Dados Recebidos. Processamento sendo realizado", 
+    } 
+  ] 
+} 
+ 
+Erro: 
+{ 
+  "Rows": [ 
+    { 
+      "Status": "NOK", 
+      "Erro": "Existe mais de uma Operação. Informar somente uma!", 
+    } 
+  ] 
+} 
+ 
+Operação B 
+A operação B sinaliza para a ArcelorMittal a movimentação de estoques “bons” para algum status de controle de 
+bloqueio, qualidade, etc.  
+É a sinalização de que um lote específico teve um problema no Terminal e que ele não poe seguir para o cliente final 
+antes que o problema seja sanado. 
+Por regra de negócio, o Terminal pode BLOQUEAR, mas somente um usuário ArcelorMittal pode DESBLOQUEAR o 
+lote. Logo, quando o problema for sanado, o WMS desbloqueia no Terminal e o responsável ArcelorMittal, 
+desbloqueia no controle interno. 
+ 
+Request Json: - Campos obrigatórios em vermelho  
+{ 
+    "Origem": "TERMINAL", 
+    "Rows": [ 
+--- PAGE 6 ---
+        { 
+            "Operacao": "B", 
+            "DataOperacao": "20230831", 
+            "Terminal": "TERMINAL", 
+            "No": " BMG-TERMINAL", 
+            "NotaFiscal": "001330088", 
+            "Transporte": "", 
+            "Placa": "", 
+            "DataNotaFiscal": "", 
+            "AgRe": "RE", 
+            "Material": "107338", 
+            "Lote": "0000006932", 
+            "Quantidade": "1.20", 
+            "UnidadeMedida": "KG", 
+            "PesoBruto": "", 
+            "UnidadePeso": "",             
+            "Bloquear": "X", 
+            "MotivoBloqueio": "003", 
+            "Observacao": "bla bla bla" 
+        } 
+    ] 
+} 
+ 
+Response Json:  
+Sucesso: 
+{ 
+  "Rows": [ 
+    { 
+      "Status": "OK", 
+      "Erro": "Dados Recebidos. Processamento sendo realizado", 
+    } 
+  ] 
+} 
+ 
+Erro: 
+{ 
+  "Rows": [ 
+    { 
+      "Status": "NOK", 
+      "Erro": "Existe mais de uma Operação. Informar somente uma!", 
+    } 
+  ] 
+} 
+ 
+Operação C 
+A operação C é uma consulta online do status atual de uma Nota Fiscal. Ela devolve todos os lotes componentes de 
+uma Nota com o detalhe individual de cada um deles. 
+--- PAGE 7 ---
+Pode ser consultada a qualquer momento pelo Terminal, a fim de receber os detalhes desta Nota Fiscal no sistema 
+da ArcelorMittal. 
+Request Json: - Campos obrigatórios em vermelho  
+{ 
+    "Origem": "TERMINAL", 
+    "Rows": [ 
+        { 
+            "Operacao": "C", 
+            "DataOperacao": "20230831", 
+            "Terminal": "TERMINAL", 
+            "No": "BMG-TERMINAL", 
+            "NotaFiscal": "001330088", 
+            "Transporte": "6101731874", 
+            "Placa": "AAA-1234", 
+            "DataNotaFiscal": "", 
+            "AgRe": "", 
+            "Material": "", 
+            "Lote": "", 
+            "Quantidade": " ", 
+            "UnidadeMedida": "", 
+            "PesoBruto": "", 
+            "UnidadePeso": "",             
+            "Bloquear": "", 
+            "MotivoBloqueio": "", 
+            "Observacao": "" 
+        } 
+    ] 
+} 
+ 
+Response Json:  
+{ 
+  "Rows": [ 
+    { 
+      "NotaFiscal": "001330088", 
+      "Status": "OK", 
+      "Erro": "", 
+      "Transporte": "6101731874", 
+      "Remessa": "0839056710", 
+      "AgRe": "RE", 
+      "Material": "000000000000107338", 
+      "Lote": "0000006932", 
+      "DataNotaFiscal": "2023-08-14", 
+      "AgReferencia": "", 
+      "Quantidade": "1.200", 
+      "UnidadeMedida": "TO", 
+      "Recebimento": "X", 
+      "DataRecebimento": "2023-10-09", 
+      "UsuarioRecebimento": "PCX", 
+--- PAGE 8 ---
+      "Expedicao": "X", 
+      "DataExpedicao": "2023-09-21", 
+      "UsuarioExpedicao": 97611740, 
+      "Bloqueio": "X", 
+      "DataBloqueio": "2023-10-09", 
+      "UsuarioBloqueio": 97611740, 
+      "MotivoBloqueio": "001", 
+      "Observacao": " NF BLOQUEADA ", 
+      "DataDesbloqueio": "", 
+      "StatusNotaFiscal": "BLOQUEADA", 
+      "Placa": "TOR-0006", 
+      "Motivo": "", 
+      "Descricao": "" 
+    } 
+  ] 
+} 
+ 

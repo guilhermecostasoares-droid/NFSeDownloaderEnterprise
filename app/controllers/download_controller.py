@@ -40,6 +40,11 @@ class DownloadController(QObject):
         self.imported.emit(self.invoices, self.source_file)
         return self.invoices
 
+    def load_invoices(self, invoices, source_file=""):
+        self.invoices = list(invoices)
+        self.source_file = source_file
+        return self.invoices
+
     def start(
         self,
         certificate_path,
@@ -110,8 +115,11 @@ class DownloadController(QObject):
     def is_running(self):
         return self.worker is not None and self.worker.isRunning()
 
-    def history(self, limit=500):
-        return self.container.download_repository.last(limit)
+    def history(self, filters=None, limit=500):
+        filters = dict(filters or {})
+        if not any(str(value or "").strip() for value in filters.values()):
+            return []
+        return self.container.download_repository.filter_records(filters, limit=limit)
 
     def _save_result(self, result):
         record = Download(

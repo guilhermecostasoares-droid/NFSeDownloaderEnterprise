@@ -1,6 +1,7 @@
-from pathlib import Path
 import sqlite3
 import threading
+from contextlib import contextmanager
+from pathlib import Path
 
 from .migrations import Migrations
 
@@ -17,7 +18,7 @@ class Database:
 
         if cls._instance is None:
 
-            cls._instance = super(Database, cls).__new__(cls)
+            cls._instance = super().__new__(cls)
 
             cls._instance._initialized = False
 
@@ -59,9 +60,23 @@ class Database:
             self.connection = sqlite3.connect(
                 self.database_file,
                 check_same_thread=False,
+                timeout=30,
             )
 
             self.connection.row_factory = sqlite3.Row
+            self._configure_connection()
+
+    # ==========================================================
+
+    def _configure_connection(self):
+        # WAL permite leitores simultaneos enquanto uma escrita curta acontece.
+        self.connection.execute("PRAGMA journal_mode=WAL")
+        self.connection.execute("PRAGMA busy_timeout=30000")
+        self.connection.execute("PRAGMA foreign_keys=ON")
+        self.connection.execute("PRAGMA synchronous=NORMAL")
+        self.connection.execute("PRAGMA temp_store=MEMORY")
+        self.connection.execute("PRAGMA cache_size=-65536")
+        self.connection.execute("PRAGMA mmap_size=268435456")
 
     # ==========================================================
 
@@ -118,3 +133,14 @@ class Database:
     def rollback(self):
         with self._lock:
             self.connection.rollback()
+
+    @contextmanager
+    def transaction(self):
+        with self._lock:
+            cursor = self.connection.cursor()
+            try:
+                yield cursor
+                self.connection.commit()
+            except Exception:
+                self.connection.rollback()
+                raise

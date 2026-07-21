@@ -1,0 +1,457 @@
+{
+  "workbooks": {
+    "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8": {
+      "title": "BaseDeDadosAppTSGJML - Movimentações - Google Drive",
+      "tabs": [
+        {
+          "name": "Agendamentos",
+          "gid": "0"
+        },
+        {
+          "name": "CheckList documentaÃ§Ãµes",
+          "gid": "1170265816"
+        },
+        {
+          "name": "ManutenÃ§Ãµes",
+          "gid": "122724860"
+        },
+        {
+          "name": "Registros FotogrÃ¡ficos Carregamentos",
+          "gid": "658144919"
+        },
+        {
+          "name": "Trocade Dados",
+          "gid": "1745955163"
+        },
+        {
+          "name": "PÃ¡gina117",
+          "gid": "943479254"
+        },
+        {
+          "name": "PÃ¡gina116",
+          "gid": "1044388070"
+        },
+        {
+          "name": "PÃ¡gina114",
+          "gid": "276494290"
+        },
+        {
+          "name": "Janelas de Carregamento",
+          "gid": "980229158"
+        },
+        {
+          "name": "PÃ¡gina115",
+          "gid": "192479796"
+        },
+        {
+          "name": "Descarga",
+          "gid": "1965730758"
+        },
+        {
+          "name": "PÃ¡gina120",
+          "gid": "1325939523"
+        },
+        {
+          "name": "Janelas de Descarga",
+          "gid": "1405184637"
+        },
+        {
+          "name": "GestÃ£o de Janelas",
+          "gid": "57948589"
+        },
+        {
+          "name": "HorÃ¡rios Base",
+          "gid": "66244422"
+        },
+        {
+          "name": "Romaneio",
+          "gid": "1469195220"
+        },
+        {
+          "name": "XML Notas Fiscais",
+          "gid": "605291041"
+        },
+        {
+          "name": "CheckList Carga",
+          "gid": "1244583374"
+        },
+        {
+          "name": "CheckList Carregamento",
+          "gid": "1816449441"
+        },
+        {
+          "name": "CheckList descarga",
+          "gid": "307456698"
+        }
+      ]
+    },
+    "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM": {
+      "title": "BaseDeDadosAppTSGJML - Google Drive",
+      "tabs": [
+        {
+          "name": "Motoristas User",
+          "gid": "333910689"
+        },
+        {
+          "name": "Anexos",
+          "gid": "1893953554"
+        },
+        {
+          "name": "RelatÃ³rio de Pesagens",
+          "gid": "1372922971"
+        },
+        {
+          "name": "Carretas",
+          "gid": "1853924731"
+        },
+        {
+          "name": "Documentos e EvidÃªncias Carretas",
+          "gid": "1801248482"
+        },
+        {
+          "name": "AgendamentosUsers",
+          "gid": "1454564076"
+        },
+        {
+          "name": "Transportadores",
+          "gid": "1539098197"
+        },
+        {
+          "name": "Cavalos",
+          "gid": "523470416"
+        },
+        {
+          "name": "Documentos e EvidÃªncias Cavalos",
+          "gid": "323255420"
+        },
+        {
+          "name": "Clientes",
+          "gid": "1044449082"
+        },
+        {
+          "name": "PÃ¡gina119",
+          "gid": "1930501170"
+        },
+        {
+          "name": "Tarifas",
+          "gid": "984894937"
+        },
+        {
+          "name": "Manifestos",
+          "gid": "1114120667"
+        },
+        {
+          "name": "Frete carreteiro BackUp",
+          "gid": "664372089"
+        },
+        {
+          "name": "Remetentes",
+          "gid": "422525054"
+        },
+        {
+          "name": "ManutenÃ§Ãµes",
+          "gid": "485482670"
+        },
+        {
+          "name": "PosiÃ§Ãµes",
+          "gid": "1716071713"
+        },
+        {
+          "name": "Arquivos",
+          "gid": "651434503"
+        },
+        {
+          "name": "Conhecimentos",
+          "gid": "258435060"
+        },
+        {
+          "name": "Controle de InventÃ¡rios",
+          "gid": "1524739372"
+        },
+        {
+          "name": "DevoluÃ§Ãµes",
+          "gid": "544525707"
+        },
+        {
+          "name": "Materiais Solicitados",
+          "gid": "1125374376"
+        },
+        {
+          "name": "SolicitaÃ§Ãµes de DevoluÃ§Ãµes",
+          "gid": "2019001223"
+        },
+        {
+          "name": "Registro devolutivo",
+          "gid": "1413934967"
+        },
+        {
+          "name": "DevoluÃ§Ãµes solicitadas",
+          "gid": "2013702850"
+        },
+        {
+          "name": "Fila",
+          "gid": "1168629630"
+        },
+        {
+          "name": "CheckListUsina",
+          "gid": "350181137"
+        },
+        {
+          "name": "CheckListTSG",
+          "gid": "486276498"
+        },
+        {
+          "name": "Motoristas",
+          "gid": "819494659"
+        },
+        {
+          "name": "Dispositivos de Travamento",
+          "gid": "936422937"
+        },
+        {
+          "name": "Check List de VeÃ­culos",
+          "gid": "833473812"
+        },
+        {
+          "name": "MarcaÃ§Ãµes agregados",
+          "gid": "349717789"
+        },
+        {
+          "name": "Impedimentos de Embarque",
+          "gid": "123868711"
+        },
+        {
+          "name": "Lotes  RPS",
+          "gid": "64650193"
+        },
+        {
+          "name": "Documentos e EvidÃªncias Motoristas",
+          "gid": "1822127908"
+        },
+        {
+          "name": "OcorrÃªncias",
+          "gid": "1625379505"
+        },
+        {
+          "name": "PosicionamentoTW",
+          "gid": "2047438652"
+        },
+        {
+          "name": "ProgramaÃ§Ãµes",
+          "gid": "448974192"
+        },
+        {
+          "name": "Prioridades Materiais",
+          "gid": "1419375615"
+        },
+        {
+          "name": "PÃ¡gina109",
+          "gid": "5225665"
+        },
+        {
+          "name": "ParÃ¢metros Materiais",
+          "gid": "1907093118"
+        },
+        {
+          "name": "RelatÃ³rioTW",
+          "gid": "348165994"
+        },
+        {
+          "name": "RelatÃ³rio TransportesAMJM",
+          "gid": "1305979638"
+        },
+        {
+          "name": "ResponsÃ¡veis ArcelorMittal",
+          "gid": "153931973"
+        },
+        {
+          "name": "UsuÃ¡rios",
+          "gid": "1393195244"
+        },
+        {
+          "name": "ASOS",
+          "gid": "875814993"
+        }
+      ]
+    },
+    "1xcRbRIcufUbTy1Znj6mfvT8fPliKgUtxiFXZPDcRlxE": {
+      "title": "BaseDeDadosAppTSGJML-Estoque - Google Drive",
+      "tabs": [
+        {
+          "name": "Entradas",
+          "gid": "829106913"
+        }
+      ]
+    }
+  },
+  "table_sheets": {
+    "Agendamentos": {
+      "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+      "sheet_name": "Agendamentos",
+      "gid": "0"
+    },
+    "Trocade Dados": {
+      "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+      "sheet_name": "Trocade Dados",
+      "gid": "1745955163"
+    },
+    "Descarga": {
+      "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+      "sheet_name": "Descarga",
+      "gid": "1965730758"
+    },
+    "Janelas de Descarga": {
+      "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+      "sheet_name": "Janelas de Descarga",
+      "gid": "1405184637"
+    },
+    "Romaneio": {
+      "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+      "sheet_name": "Romaneio",
+      "gid": "1469195220"
+    },
+    "XML Notas Fiscais": {
+      "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+      "sheet_name": "XML Notas Fiscais",
+      "gid": "605291041"
+    },
+    "CheckList Carga": {
+      "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+      "sheet_name": "CheckList Carga",
+      "gid": "1244583374"
+    },
+    "CheckList Carregamento": {
+      "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+      "sheet_name": "CheckList Carregamento",
+      "gid": "1816449441"
+    },
+    "CheckList descarga": {
+      "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+      "sheet_name": "CheckList descarga",
+      "gid": "307456698"
+    },
+    "Motoristas User": {
+      "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+      "sheet_name": "Motoristas User",
+      "gid": "333910689"
+    },
+    "Carretas": {
+      "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+      "sheet_name": "Carretas",
+      "gid": "1853924731"
+    },
+    "AgendamentosUsers": {
+      "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+      "sheet_name": "AgendamentosUsers",
+      "gid": "1454564076"
+    },
+    "Transportadores": {
+      "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+      "sheet_name": "Transportadores",
+      "gid": "1539098197"
+    },
+    "Cavalos": {
+      "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+      "sheet_name": "Cavalos",
+      "gid": "523470416"
+    },
+    "Clientes": {
+      "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+      "sheet_name": "Clientes",
+      "gid": "1044449082"
+    },
+    "Tarifas": {
+      "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+      "sheet_name": "Tarifas",
+      "gid": "984894937"
+    },
+    "Fila": {
+      "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+      "sheet_name": "Fila",
+      "gid": "1168629630"
+    },
+    "CheckListUsina": {
+      "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+      "sheet_name": "CheckListUsina",
+      "gid": "350181137"
+    },
+    "CheckListTSG": {
+      "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+      "sheet_name": "CheckListTSG",
+      "gid": "486276498"
+    },
+    "Motoristas": {
+      "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+      "sheet_name": "Motoristas",
+      "gid": "819494659"
+    },
+    "Prioridades Materiais": {
+      "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+      "sheet_name": "Prioridades Materiais",
+      "gid": "1419375615"
+    },
+    "Entradas": {
+      "spreadsheet_id": "1xcRbRIcufUbTy1Znj6mfvT8fPliKgUtxiFXZPDcRlxE",
+      "sheet_name": "Entradas",
+      "gid": "829106913"
+    }
+  },
+  "unmatched_tables": [
+    "Análises de materiais",
+    "Avarias",
+    "Base de Lotes",
+    "Bases de Dados",
+    "Cadastros",
+    "CheckList documentações",
+    "Cheques",
+    "Coleta Saída",
+    "Contratos",
+    "Controle de Inventários",
+    "Controle retorno AMJM",
+    "Destinatários Emails",
+    "Dias da Semana",
+    "Dias Úteis",
+    "Documentos e Evidências Carretas",
+    "Documentos e Evidências Cavalos",
+    "Documentos e Evidências Motoristas",
+    "Endereços Localização",
+    "Endereços de Estoque",
+    "Entrada de lotes",
+    "Faturamentos",
+    "Faturamentos AG",
+    "Gestão de Janelas",
+    "Horários Base",
+    "Imagens",
+    "Importação",
+    "Inventários Rotativos",
+    "Janelas de carregamento",
+    "Localização",
+    "Lotes Movimentações Internas",
+    "Lotes Verificação",
+    "Motoristas Nephos",
+    "Movimentações Internas",
+    "Movimentações e Gestão de Estoque",
+    "Ocorrências",
+    "PDFContratos",
+    "Produtos",
+    "Programações",
+    "Programações AMJM",
+    "Proprietários Nephos",
+    "Quadras Inventário",
+    "Rastro Localizações",
+    "Reamostragem",
+    "Registros Fotográficos Carregamentos",
+    "Relatórios",
+    "Relatórios 2",
+    "Responsáveis ArcelorMittal",
+    "Status de Materiais",
+    "Tomadores",
+    "Users",
+    "Áreas localizações"
+  ],
+  "private_spreadsheets_pending_auth": [
+    "1FCRROyuuju0dBzLbpP5gjgNKwOTJdL2vGN4x6sFKpMs",
+    "1JzcQNJTEgm6AmjX3t1u-zd2YLccWiJIZKs2UAEsGu1c",
+    "1oMHLx5KviN2QTveC5zy4ZIl_fxUI9GqjgIGphJ6B3Tg"
+  ]
+}

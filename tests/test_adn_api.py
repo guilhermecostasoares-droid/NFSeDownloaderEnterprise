@@ -6,7 +6,7 @@ from datetime import date
 from unittest.mock import Mock
 
 import requests
-from app.automation.nfse.adn_api_service import AdnApiClient
+from app.automation.nfse.adn_api_service import AdnApiClient, PfxCertificate
 from app.automation.nfse.invoice_utils import find_invoice, xml_identity
 from app.models.entities.invoice_request import InvoiceRequest
 
@@ -21,6 +21,14 @@ NFSE_XML = f"""<?xml version="1.0" encoding="UTF-8"?>
 
 
 class AdnApiTests(unittest.TestCase):
+    def test_extract_cnpj_prefers_common_name(self):
+        subject = (
+            "CN=TRANSPORTES SAO GERALDO LTDA:25284506000443,"
+            "OU=videoconferencia,OU=29118636000114,OU=RFB e-CNPJ A1,"
+            "O=ICP-Brasil,C=BR"
+        )
+        self.assertEqual(PfxCertificate._extract_cnpj(subject), "25284506000443")
+
     def test_parses_compressed_json_batch(self):
         encoded = base64.b64encode(gzip.compress(NFSE_XML)).decode()
         payload = json.dumps(

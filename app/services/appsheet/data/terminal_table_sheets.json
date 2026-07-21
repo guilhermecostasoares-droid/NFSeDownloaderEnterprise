@@ -1,0 +1,177 @@
+{
+  "Agendamentos": {
+    "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+    "sheet_name": "Agendamentos",
+    "gid": "0"
+  },
+  "CheckList documentações": {
+    "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+    "sheet_name": "CheckList documentações",
+    "gid": "1170265816"
+  },
+  "Registros Fotográficos Carregamentos": {
+    "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+    "sheet_name": "Registros Fotográficos Carregamentos",
+    "gid": "658144919"
+  },
+  "Trocade Dados": {
+    "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+    "sheet_name": "Trocade Dados",
+    "gid": "1745955163"
+  },
+  "Janelas de carregamento": {
+    "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+    "sheet_name": "Janelas de Carregamento",
+    "gid": "980229158"
+  },
+  "Descarga": {
+    "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+    "sheet_name": "Descarga",
+    "gid": "1965730758"
+  },
+  "Janelas de Descarga": {
+    "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+    "sheet_name": "Janelas de Descarga",
+    "gid": "1405184637"
+  },
+  "Gestão de Janelas": {
+    "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+    "sheet_name": "Gestão de Janelas",
+    "gid": "57948589"
+  },
+  "Horários Base": {
+    "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+    "sheet_name": "Horários Base",
+    "gid": "66244422"
+  },
+  "Romaneio": {
+    "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+    "sheet_name": "Romaneio",
+    "gid": "1469195220"
+  },
+  "XML Notas Fiscais": {
+    "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+    "sheet_name": "XML Notas Fiscais",
+    "gid": "605291041"
+  },
+  "CheckList Carga": {
+    "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+    "sheet_name": "CheckList Carga",
+    "gid": "1244583374"
+  },
+  "CheckList Carregamento": {
+    "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+    "sheet_name": "CheckList Carregamento",
+    "gid": "1816449441"
+  },
+  "CheckList descarga": {
+    "spreadsheet_id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+    "sheet_name": "CheckList descarga",
+    "gid": "307456698"
+  },
+  "Motoristas User": {
+    "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "sheet_name": "Motoristas User",
+    "gid": "333910689"
+  },
+  "Carretas": {
+    "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "sheet_name": "Carretas",
+    "gid": "1853924731"
+  },
+  "Documentos e Evidências Carretas": {
+    "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "sheet_name": "Documentos e Evidências Carretas",
+    "gid": "1801248482"
+  },
+  "AgendamentosUsers": {
+    "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "sheet_name": "AgendamentosUsers",
+    "gid": "1454564076"
+  },
+  "Transportadores": {
+    "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "sheet_name": "Transportadores",
+    "gid": "1539098197"
+  },
+  "Cavalos": {
+    "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "sheet_name": "Cavalos",
+    "gid": "523470416"
+  },
+  "Documentos e Evidências Cavalos": {
+    "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "sheet_name": "Documentos e Evidências Cavalos",
+    "gid": "323255420"
+  },
+  "Clientes": {
+    "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "sheet_name": "Clientes",
+    "gid": "1044449082"
+  },
+  "Tarifas": {
+    "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "sheet_name": "Tarifas",
+    "gid": "984894937"
+  },
+  "Controle de Inventários": {
+    "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "sheet_name": "Controle de Inventários",
+    "gid": "1524739372"
+  },
+  "Fila": {
+    "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "sheet_name": "Fila",
+    "gid": "1168629630"
+  },
+  "CheckListUsina": {
+    "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "sheet_name": "CheckListUsina",
+    "gid": "350181137"
+  },
+  "CheckListTSG": {
+    "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "sheet_name": "CheckListTSG",
+    "gid": "486276498"
+  },
+  "Motoristas": {
+    "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "sheet_name": "Motoristas",
+    "gid": "819494659"
+  },
+  "Documentos e Evidências Motoristas": {
+    "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "sheet_name": "Documentos e Evidências Motoristas",
+    "gid": "1822127908"
+  },
+  "Ocorrências": {
+    "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "sheet_name": "Ocorrências",
+    "gid": "1625379505"
+  },
+  "Programações": {
+    "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "sheet_name": "Programações",
+    "gid": "448974192"
+  },
+  "Prioridades Materiais": {
+    "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "sheet_name": "Prioridades Materiais",
+    "gid": "1419375615"
+  },
+  "Responsáveis ArcelorMittal": {
+    "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "sheet_name": "Responsáveis ArcelorMittal",
+    "gid": "153931973"
+  },
+  "Users": {
+    "spreadsheet_id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "sheet_name": "Usuários",
+    "gid": "1393195244"
+  },
+  "Entradas": {
+    "spreadsheet_id": "1xcRbRIcufUbTy1Znj6mfvT8fPliKgUtxiFXZPDcRlxE",
+    "sheet_name": "Entradas",
+    "gid": "829106913"
+  }
+}

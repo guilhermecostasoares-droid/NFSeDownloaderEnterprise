@@ -1,0 +1,318 @@
+{
+  "movimentacoes": {
+    "id": "1CXwWUB--Tw9hma6fJVKEVHYLdtwklBM2nboes77Yth8",
+    "label": "movimentacoes",
+    "title": "BaseDeDadosAppTSGJML - Movimentações - Google Drive",
+    "switcherItem": [],
+    "tabName": [],
+    "quotedSheetIdPair": [],
+    "nameSheetId": [],
+    "gidNameNearby": [
+      [
+        "0",
+        "CheckList documentações"
+      ],
+      [
+        "1170265816",
+        "Manutenções"
+      ],
+      [
+        "122724860",
+        "Registros Fotográficos Carregamentos"
+      ],
+      [
+        "658144919",
+        "Trocade Dados"
+      ],
+      [
+        "1745955163",
+        "Página117"
+      ],
+      [
+        "943479254",
+        "Página116"
+      ],
+      [
+        "1044388070",
+        "Página114"
+      ],
+      [
+        "276494290",
+        "Janelas de Carregamento"
+      ],
+      [
+        "980229158",
+        "Página115"
+      ],
+      [
+        "192479796",
+        "Descarga"
+      ],
+      [
+        "1965730758",
+        "Página120"
+      ],
+      [
+        "1325939523",
+        "Janelas de Descarga"
+      ],
+      [
+        "1405184637",
+        "Gestão de Janelas"
+      ],
+      [
+        "57948589",
+        "Horários Base"
+      ],
+      [
+        "66244422",
+        "Romaneio"
+      ],
+      [
+        "1469195220",
+        "XML Notas Fiscais"
+      ],
+      [
+        "605291041",
+        "CheckList Carga"
+      ],
+      [
+        "1244583374",
+        "CheckList Carregamento"
+      ],
+      [
+        "1816449441",
+        "CheckList descarga"
+      ]
+    ],
+    "name_hits_in_html": [
+      "Agendamentos",
+      "Descarga",
+      "Romaneio",
+      "XML Notas Fiscais",
+      "Movimentações",
+      "Janelas"
+    ]
+  },
+  "base": {
+    "id": "1Hh2akXb9RRm3pDhSkPbr30K7CLdCMsBYX3BTbNPcLqM",
+    "label": "base",
+    "title": "BaseDeDadosAppTSGJML - Google Drive",
+    "switcherItem": [],
+    "tabName": [],
+    "quotedSheetIdPair": [],
+    "nameSheetId": [],
+    "gidNameNearby": [
+      [
+        "333910689",
+        "Anexos"
+      ],
+      [
+        "1893953554",
+        "Relatório de Pesagens"
+      ],
+      [
+        "1372922971",
+        "Carretas"
+      ],
+      [
+        "1853924731",
+        "Documentos e Evidências Carretas"
+      ],
+      [
+        "1801248482",
+        "AgendamentosUsers"
+      ],
+      [
+        "1454564076",
+        "Transportadores"
+      ],
+      [
+        "1539098197",
+        "Cavalos"
+      ],
+      [
+        "523470416",
+        "Documentos e Evidências Cavalos"
+      ],
+      [
+        "323255420",
+        "Clientes"
+      ],
+      [
+        "1044449082",
+        "Página119"
+      ],
+      [
+        "1930501170",
+        "Tarifas"
+      ],
+      [
+        "984894937",
+        "Manifestos"
+      ],
+      [
+        "1114120667",
+        "Frete carreteiro BackUp"
+      ],
+      [
+        "664372089",
+        "Remetentes"
+      ],
+      [
+        "422525054",
+        "Manutenções"
+      ],
+      [
+        "485482670",
+        "Posições"
+      ],
+      [
+        "1716071713",
+        "Arquivos"
+      ],
+      [
+        "651434503",
+        "Conhecimentos"
+      ],
+      [
+        "258435060",
+        "Controle de Inventários"
+      ],
+      [
+        "1524739372",
+        "Devoluções"
+      ],
+      [
+        "544525707",
+        "Materiais Solicitados"
+      ],
+      [
+        "1125374376",
+        "Solicitações de Devoluções"
+      ],
+      [
+        "2019001223",
+        "Registro devolutivo"
+      ],
+      [
+        "1413934967",
+        "Devoluções solicitadas"
+      ],
+      [
+        "2013702850",
+        "Fila"
+      ],
+      [
+        "1168629630",
+        "CheckListUsina"
+      ],
+      [
+        "350181137",
+        "CheckListTSG"
+      ],
+      [
+        "486276498",
+        "Motoristas"
+      ],
+      [
+        "819494659",
+        "Dispositivos de Travamento"
+      ],
+      [
+        "936422937",
+        "Check List de Veículos"
+      ],
+      [
+        "833473812",
+        "Marcações agregados"
+      ],
+      [
+        "349717789",
+        "Impedimentos de Embarque"
+      ],
+      [
+        "123868711",
+        "Lotes  RPS"
+      ],
+      [
+        "64650193",
+        "Documentos e Evidências Motoristas"
+      ],
+      [
+        "1822127908",
+        "Ocorrências"
+      ],
+      [
+        "1625379505",
+        "PosicionamentoTW"
+      ],
+      [
+        "2047438652",
+        "Programações"
+      ],
+      [
+        "448974192",
+        "Prioridades Materiais"
+      ],
+      [
+        "1419375615",
+        "Página109"
+      ],
+      [
+        "5225665",
+        "Parâmetros Materiais"
+      ],
+      [
+        "1907093118",
+        "RelatórioTW"
+      ],
+      [
+        "348165994",
+        "Relatório TransportesAMJM"
+      ],
+      [
+        "1305979638",
+        "Responsáveis ArcelorMittal"
+      ],
+      [
+        "153931973",
+        "Usuários"
+      ],
+      [
+        "1393195244",
+        "ASOS"
+      ]
+    ],
+    "name_hits_in_html": [
+      "Agendamentos",
+      "Motoristas",
+      "Carretas",
+      "Fila",
+      "Clientes",
+      "Users",
+      "Inventários",
+      "Programações"
+    ]
+  },
+  "estoque": {
+    "id": "1xcRbRIcufUbTy1Znj6mfvT8fPliKgUtxiFXZPDcRlxE",
+    "label": "estoque",
+    "error": "HTTP Error 401: Unauthorized"
+  },
+  "a": {
+    "id": "1FCRROyuuju0dBzLbpP5gjgNKwOTJdL2vGN4x6sFKpMs",
+    "label": "a",
+    "error": "HTTP Error 401: Unauthorized"
+  },
+  "b": {
+    "id": "1JzcQNJTEgm6AmjX3t1u-zd2YLccWiJIZKs2UAEsGu1c",
+    "label": "b",
+    "error": "HTTP Error 401: Unauthorized"
+  },
+  "c": {
+    "id": "1oMHLx5KviN2QTveC5zy4ZIl_fxUI9GqjgIGphJ6B3Tg",
+    "label": "c",
+    "error": "HTTP Error 401: Unauthorized"
+  }
+}

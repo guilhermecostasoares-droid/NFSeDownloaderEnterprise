@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QMessageBox,
     QProgressBar,
     QPushButton,
@@ -34,30 +35,51 @@ class IssuerPage(QWidget):
         layout.addWidget(title)
 
         help_text = QLabel(
-            "Importe a planilha de emissão e escolha o canal de emissão. "
-            "Esta área é independente da tela Downloads: você pode emitir agora "
-            "e baixar/anexar depois, ou continuar usando apenas os downloads quando quiser."
+            "Importe a planilha de emissão e escolha o canal. "
+            "Para João Monlevade use o WebService municipal ABRASF "
+            "(certificado A1) ou o portal no navegador."
         )
         help_text.setWordWrap(True)
         layout.addWidget(help_text)
 
         actions = QHBoxLayout()
         self.import_button = QPushButton("Importar planilha de emissão")
+        self.municipal_ws_button = QPushButton("Emitir pelo WebService municipal")
         self.portal_button = QPushButton("Emitir pelo portal João Monlevade")
         self.webservice_button = QPushButton("Emitir pelo WebService Nacional")
         self.export_button = QPushButton("Exportar resultado")
         self.cancel_button = QPushButton("Cancelar")
+        self.municipal_ws_button.setEnabled(False)
         self.portal_button.setEnabled(False)
         self.webservice_button.setEnabled(False)
         self.export_button.setEnabled(False)
         self.cancel_button.setEnabled(False)
         actions.addWidget(self.import_button)
+        actions.addWidget(self.municipal_ws_button)
         actions.addWidget(self.portal_button)
         actions.addWidget(self.webservice_button)
         actions.addWidget(self.export_button)
         actions.addWidget(self.cancel_button)
         actions.addStretch()
         layout.addLayout(actions)
+
+        cert_row = QHBoxLayout()
+        self.certificate_edit = QLineEdit()
+        self.certificate_edit.setPlaceholderText(
+            "Certificado A1 (.pfx / .p12) para webservices"
+        )
+        self.certificate_edit.setText(
+            str(self.controller.container.config.get("certificate_path", "") or "")
+        )
+        self.certificate_button = QPushButton("Escolher certificado")
+        self.password_edit = QLineEdit()
+        self.password_edit.setEchoMode(QLineEdit.EchoMode.Password)
+        self.password_edit.setPlaceholderText("Senha do certificado")
+        self.password_edit.setMaximumWidth(180)
+        cert_row.addWidget(self.certificate_edit, 1)
+        cert_row.addWidget(self.certificate_button)
+        cert_row.addWidget(self.password_edit)
+        layout.addLayout(cert_row)
 
         self.file_label = QLabel("Nenhuma planilha importada.")
         self.file_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -89,6 +111,8 @@ class IssuerPage(QWidget):
 
     def _connect_events(self):
         self.import_button.clicked.connect(self._choose_file)
+        self.certificate_button.clicked.connect(self._choose_certificate)
+        self.municipal_ws_button.clicked.connect(self._start_municipal_webservice)
         self.portal_button.clicked.connect(self._start_municipal_portal)
         self.webservice_button.clicked.connect(self._start_national_webservice)
         self.export_button.clicked.connect(self._export_results)
@@ -102,6 +126,16 @@ class IssuerPage(QWidget):
         self.controller.completed.connect(self._completed)
         self.controller.cancelled.connect(self._cancelled)
         self.controller.running_changed.connect(self._set_running)
+
+    def _choose_certificate(self):
+        file_path, _ = QFileDialog.getOpenFileName(
+            self,
+            "Selecionar certificado A1",
+            "",
+            "Certificado A1 (*.pfx *.p12)",
+        )
+        if file_path:
+            self.certificate_edit.setText(file_path)
 
     def _choose_file(self):
         file_path, _ = QFileDialog.getOpenFileName(
@@ -140,6 +174,7 @@ class IssuerPage(QWidget):
             self.row_by_invoice[request.customer_invoice] = self.table.rowCount() - 1
         self.table.setSortingEnabled(True)
         self.portal_button.setEnabled(True)
+        self.municipal_ws_button.setEnabled(True)
         self.webservice_button.setEnabled(True)
         self.export_button.setEnabled(True)
         self.status_label.setText("Planilha pronta para emissão.")
@@ -154,11 +189,31 @@ class IssuerPage(QWidget):
         except Exception as error:
             QMessageBox.warning(self, "Não foi possível iniciar", str(error))
 
-    def _start_national_webservice(self):
+    def _start_municipal_webservice(self):
+        if not self._confirm_real_issue("WebService municipal ABRASF"):
+            return
         try:
-            self.controller.start_national_webservice()
+            self._reset_statuses()
+            self.controller.start_municipal_webservice(
+                certificate_path=self.certificate_edit.text().strip(),
+                certificate_password=self.password_edit.text(),
+            )
+            self.password_edit.clear()
         except Exception as error:
-            QMessageBox.information(self, "WebService Nacional", str(error))
+            QMessageBox.warning(self, "Não foi possível iniciar", str(error))
+
+    def _start_national_webservice(self):
+        if not self._confirm_real_issue("WebService Nacional (SEFIN)"):
+            return
+        try:
+            self._reset_statuses()
+            self.controller.start_national_webservice(
+                certificate_path=self.certificate_edit.text().strip(),
+                certificate_password=self.password_edit.text(),
+            )
+            self.password_edit.clear()
+        except Exception as error:
+            QMessageBox.warning(self, "Não foi possível iniciar", str(error))
 
     def _confirm_real_issue(self, channel: str) -> bool:
         return (
@@ -384,8 +439,10 @@ class IssuerPage(QWidget):
 
     def _set_running(self, running):
         self.import_button.setEnabled(not running)
-        self.portal_button.setEnabled(not running and bool(self.controller.requests))
-        self.webservice_button.setEnabled(not running and bool(self.controller.requests))
+        ready = not running and bool(self.controller.requests)
+        self.municipal_ws_button.setEnabled(ready)
+        self.portal_button.setEnabled(ready)
+        self.webservice_button.setEnabled(ready)
         self.export_button.setEnabled(not running and self.table.rowCount() > 0)
         self.cancel_button.setEnabled(running)
 

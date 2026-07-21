@@ -38,6 +38,7 @@ class ServiceInvoiceRecord:
     xml_path: str = ""
     pdf_path: str = ""
     upload_status: str = ""
+    payment_status: str = ""
     created_at: datetime | None = None
     updated_at: datetime | None = None
 
@@ -76,6 +77,7 @@ class ServiceInvoiceRecord:
             xml_path=row["xml_path"] or "",
             pdf_path=row["pdf_path"] or "",
             upload_status=row["upload_status"] or "",
+            payment_status=row["payment_status"] if "payment_status" in row.keys() else "",
             created_at=cls._parse_datetime(row["created_at"]),
             updated_at=cls._parse_datetime(row["updated_at"]),
         )
@@ -84,6 +86,16 @@ class ServiceInvoiceRecord:
     def _parse_datetime(value):
         if not value:
             return None
+        if isinstance(value, datetime):
+            return value
+        text = str(value)
+        try:
+            return datetime.fromisoformat(text.replace("-03:00", ""))
+        except ValueError:
+            try:
+                return datetime.strptime(text[:19], "%Y-%m-%dT%H:%M:%S")
+            except ValueError:
+                return None
 
     @staticmethod
     def _parse_date(value):
@@ -99,9 +111,3 @@ class ServiceInvoiceRecord:
                 return datetime.strptime(text[:10], "%Y-%m-%d").date()
             except ValueError:
                 return None
-        if isinstance(value, datetime):
-            return value
-        try:
-            return datetime.fromisoformat(value)
-        except ValueError:
-            return None

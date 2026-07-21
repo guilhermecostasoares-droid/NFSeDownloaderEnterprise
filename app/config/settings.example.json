@@ -1,25 +1,84 @@
 {
-    "theme": "light",
-    "download_folder": "downloads",
-    "xml_folder": "downloads/xml",
-    "pdf_folder": "downloads/pdf",
-    "headless": false,
-    "timeout": 30000,
-    "login_timeout": 300000,
-    "browser_channel": "msedge",
-    "sap_portal_url": "https://portallogistica.example.com/sap/bc/ui5_ui5/SAP/ZBMTM_COLL_PORT/index.html?sap-client=000&sap-language=PT",
-    "max_threads": 3,
-    "api_interval": 2.5,
-    "auto_download_pdf": true,
-    "auto_download_xml": true,
-    "save_logs": true,
-    "log_level": "INFO",
-    "municipios": [],
-    "window": {
-        "width": 1500,
-        "height": 900
-    },
-    "certificate_path": "",
-    "adn_last_nsu": 0,
-    "management_adn_last_nsu": 0
+    "theme":  "light",
+    "ui_font_family":  "Segoe UI",
+    "ui_font_size":  10,
+    "download_folder":  "downloads",
+    "xml_folder":  "downloads/xml",
+    "pdf_folder":  "downloads/pdf",
+    "headless":  false,
+    "timeout":  30000,
+    "login_timeout":  300000,
+    "auth":  {
+                 "enabled":  true,
+                 "users":  [
+                               {
+                                   "username":  "admin",
+                                   "password":  "admin",
+                                   "name":  "Administrador",
+                                   "role":  "Administrador"
+                               }
+                           ]
+             },
+    "browser_channel":  "msedge",
+    "sap_portal_url":  "https://portallogistica.example.com/sap/bc/ui5_ui5/SAP/ZBMTM_COLL_PORT/index.html?sap-client=000\u0026sap-language=PT",
+    "sap_terminal_api":  {
+                             "enabled":  false,
+                             "environment":  "homologacao",
+                             "url":  "https://integrationqas.arcelormittal.com.br/RESTAdapter/TERMINAIS/ImportacaoEmMassa",
+                             "homologation_url":  "https://integrationqas.arcelormittal.com.br/RESTAdapter/TERMINAIS/ImportacaoEmMassa",
+                             "production_url":  "",
+                             "origin":  "TERMINAL",
+                             "terminal":  "TERMINAL",
+                             "node":  "BMG-TERMINAL",
+                             "authorization_header":  "",
+                             "timeout":  60,
+                             "auto_consult_on_invoice_add":  true,
+                             "upload_consulted_lots":  true,
+                             "sap_lots_table":  "Base de Lotes"
+                         },
+    "max_threads":  3,
+    "api_interval":  2.5,
+    "auto_download_pdf":  true,
+    "auto_download_xml":  true,
+    "save_logs":  true,
+    "log_level":  "INFO",
+    "municipios":  [
+
+                   ],
+    "window":  {
+                   "width":  1500,
+                   "height":  900
+               },
+    "certificate_path":  "",
+    "sefaz_nfe_distribution":  {
+                                   "enabled":  true,
+                                   "environment":  "producao",
+                                   "author_uf_code":  "31",
+                                   "certificate_password_env":  "EXPEDIRE_NFE_CERTIFICATE_PASSWORD",
+                                   "timeout":  45
+                               },
+    "adn_last_nsu":  0,
+    "management_adn_last_nsu":  0,
+    "nfse_environment":  "producao",
+    "provider_cnpj":  "",
+    "provider_im":  "",
+    "provider_name":  "",
+    "provider_municipality_code":  "3136207",
+    "provider_regime_simples":  "3",
+    "provider_regime_apuracao_sn":  "1",
+    "provider_regime_especial":  "0",
+    "provider_aliquota_iss":  "2.00",
+    "provider_tot_trib_sn":  "6.00",
+    "dps_series":  "1",
+    "dps_last_number":  0,
+    "rps_series":  "1",
+    "rps_last_number":  0,
+    "municipal_ws_url":  "https://mg-joaomonlevade-pm-nfs-backend.cloud.el.com.br/nfse/NfseWSService",
+    "appsheet":  {
+                     "backend":  "sqlite",
+                     "app_id":  "1ffbcc61-02e4-46f4-8343-cd6ac9b8edea",
+                     "locale":  "pt-BR",
+                     "timezone":  "America/Sao_Paulo",
+                     "timeout":  120
+                 }
 }

@@ -34,15 +34,19 @@ class DashboardController(BaseController):
 
     # =====================================================
 
-    def recent_downloads(self, limit=20):
+    def recent_records(self, limit=15):
 
-        return self.service.recent_downloads(limit)
+        return self.service.recent_records(limit)
 
     # =====================================================
 
     def refresh(self):
-        """
-        Futuramente atualizará os KPIs da Dashboard.
-        """
-
         return self.service.refresh()
+
+    # =====================================================
+
+    @property
+    def layout_service(self):
+        from app.services.dashboard_layout_service import DashboardLayoutService
+
+        return DashboardLayoutService(self.container.config)

@@ -1,5 +1,4 @@
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -12,103 +11,50 @@ from app.ui.managers.theme_manager import ThemeManager
 
 
 class Header(QFrame):
-
-    VERSION = "v0.3.1 Alpha"
+    VERSION = "v0.4 SIGOT"
 
     def __init__(self):
-
         super().__init__()
-
         self.setObjectName("Header")
-
-        self.setFixedHeight(80)
+        self.setFixedHeight(72)
 
         layout = QHBoxLayout(self)
+        layout.setContentsMargins(22, 10, 22, 10)
+        layout.setSpacing(14)
 
-        layout.setContentsMargins(20, 10, 20, 10)
-
-        layout.setSpacing(15)
-
-        #
-        # LOGO
-        #
-
-        self.logo = QLabel("🧾")
-
+        self.logo = QLabel("EX")
         self.logo.setObjectName("HeaderLogo")
+        self.logo.setFixedSize(42, 42)
+        self.logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        self.logo.setFixedWidth(40)
-
-        self.logo.setAlignment(Qt.AlignCenter)
-
-        #
-        # TITULOS
-        #
-
-        tituloLayout = QVBoxLayout()
+        title_layout = QVBoxLayout()
+        title_layout.setSpacing(2)
 
         self.title = QLabel("Expedire Enterprise")
-
         self.title.setObjectName("HeaderTitle")
 
-        fonte = QFont()
-
-        fonte.setPointSize(15)
-
-        fonte.setBold(True)
-
-        self.title.setFont(fonte)
-
-        self.version = QLabel(self.VERSION)
-
+        self.version = QLabel("SIGOT ArcelorMittal integrado")
         self.version.setObjectName("HeaderVersion")
 
-        tituloLayout.addWidget(self.title)
-
-        tituloLayout.addWidget(self.version)
-
-        #
-        # ESPAÇO
-        #
+        title_layout.addWidget(self.title)
+        title_layout.addWidget(self.version)
 
         layout.addWidget(self.logo)
-
-        layout.addLayout(tituloLayout)
-
+        layout.addLayout(title_layout)
         layout.addStretch()
 
-        #
-        # TEMA
-        #
-
-        self.themeButton = QPushButton("🌙")
-
+        self.themeButton = QPushButton("Tema")
         self.themeButton.setObjectName("ThemeButton")
-
-        self.themeButton.setFixedSize(42,42)
-
+        self.themeButton.setMinimumSize(72, 36)
         self.themeButton.clicked.connect(ThemeManager.toggle)
-
         layout.addWidget(self.themeButton)
 
-        #
-        # USUÁRIO
-        #
-
-        self.user = QLabel("Guilherme")
-
+        self.user = QLabel("Operacao")
         self.user.setObjectName("HeaderUser")
-
+        self.user.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(self.user)
 
-        #
-        # MENU
-        #
-
-        self.menuButton = QPushButton("▼")
-
+        self.menuButton = QPushButton("Conta")
         self.menuButton.setObjectName("MenuButton")
-
-        self.menuButton.setFixedSize(32,32)
-
+        self.menuButton.setMinimumSize(72, 36)
         layout.addWidget(self.menuButton)

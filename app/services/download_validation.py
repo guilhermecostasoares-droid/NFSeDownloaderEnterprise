@@ -18,7 +18,7 @@ def validate_download_start(
     if is_running:
         raise RuntimeError("Já existe uma fila de downloads em execução.")
     if not invoices:
-        raise ValueError("Importe uma planilha antes de iniciar.")
+        raise ValueError("Não há notas para processar.")
     if not download_xml and not download_pdf:
         raise ValueError("Selecione XML, PDF ou ambos.")
     if upload_to_portal:

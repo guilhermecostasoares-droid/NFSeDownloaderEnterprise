@@ -1,17 +1,6 @@
 from app.config.config_manager import ConfigManager
-from app.controllers.dashboard_controller import DashboardController
-from app.controllers.download_controller import DownloadController
-from app.controllers.issue_controller import IssueController
-from app.controllers.management_controller import ManagementController
 from app.core.event_bus import EventBus
 from app.database import Database
-from app.repositories.download_repository import DownloadRepository
-from app.repositories.service_invoice_repository import ServiceInvoiceRepository
-from app.services.dashboard_service import DashboardService
-from app.services.logger_service import LoggerService
-from app.services.selector_service import SelectorService
-from app.services.service_invoice_import_service import ServiceInvoiceImportService
-from app.services.spreadsheet_import_service import SpreadsheetImportService
 
 
 class ServiceContainer:
@@ -67,11 +56,16 @@ class ServiceContainer:
 
         self._spreadsheet_import = None
         self._service_invoice_import = None
+        self._equipment_governance_service = None
+        self._nfse_shared_sync_service = None
+        self._audit_service = None
+        self._sap_terminal_event_service = None
 
         # Repository
 
         self._download_repository = None
         self._service_invoice_repository = None
+        self._service_recipient_repository = None
 
         # Controllers
 
@@ -80,6 +74,9 @@ class ServiceContainer:
         self._download_controller = None
         self._issue_controller = None
         self._management_controller = None
+        self._cadastros_controller = None
+        self._equipment_controller = None
+        self._terminal_controller = None
 
     # =====================================================
     # Config
@@ -129,6 +126,8 @@ class ServiceContainer:
 
         if self._logger is None:
 
+            from app.services.logger_service import LoggerService
+
             self._logger = LoggerService()
 
         return self._logger
@@ -141,6 +140,8 @@ class ServiceContainer:
     def selector(self):
 
         if self._selector is None:
+
+            from app.services.selector_service import SelectorService
 
             self._selector = SelectorService()
 
@@ -155,8 +156,10 @@ class ServiceContainer:
 
         if self._dashboard is None:
 
+            from app.services.dashboard_service import DashboardService
+
             self._dashboard = DashboardService(
-                self.download_repository
+                self.service_invoice_repository,
             )
 
         return self._dashboard
@@ -169,6 +172,8 @@ class ServiceContainer:
     def spreadsheet_import(self):
 
         if self._spreadsheet_import is None:
+            from app.services.spreadsheet_import_service import SpreadsheetImportService
+
             self._spreadsheet_import = SpreadsheetImportService()
 
         return self._spreadsheet_import
@@ -177,9 +182,66 @@ class ServiceContainer:
     def service_invoice_import(self):
 
         if self._service_invoice_import is None:
+            from app.services.service_invoice_import_service import ServiceInvoiceImportService
+
             self._service_invoice_import = ServiceInvoiceImportService()
 
         return self._service_invoice_import
+
+    @property
+    def audit_service(self):
+
+        if self._audit_service is None:
+            from app.services.audit_service import AuditService
+
+            self._audit_service = AuditService(
+                self.database,
+                self.config.all(),
+            )
+
+        return self._audit_service
+
+    @property
+    def equipment_governance_service(self):
+
+        if self._equipment_governance_service is None:
+            from app.services.equipment_governance_service import EquipmentGovernanceService
+
+            self._equipment_governance_service = EquipmentGovernanceService(
+                self.config.all(),
+                audit_service=self.audit_service,
+                database=self.database,
+            )
+
+        return self._equipment_governance_service
+
+    @property
+    def nfse_shared_sync_service(self):
+
+        if self._nfse_shared_sync_service is None:
+            from app.services.nfse_shared_sheet_sync_service import NfseSharedSheetSyncService
+
+            self._nfse_shared_sync_service = NfseSharedSheetSyncService(
+                self.config.all(),
+                self.database,
+            )
+
+        return self._nfse_shared_sync_service
+
+    @property
+    def sap_terminal_event_service(self):
+
+        if self._sap_terminal_event_service is None:
+            from app.services.sap_terminal_event_service import SapTerminalEventService
+
+            self._sap_terminal_event_service = SapTerminalEventService(
+                self.config.all,
+                event_bus=self.event_bus,
+                terminal_service=lambda: self.terminal_controller.service,
+                logger=self.logger,
+            )
+
+        return self._sap_terminal_event_service
 
     # =====================================================
     # Download Repository
@@ -190,8 +252,11 @@ class ServiceContainer:
 
         if self._download_repository is None:
 
+            from app.repositories.download_repository import DownloadRepository
+
             self._download_repository = DownloadRepository(
-                self.database
+                self.database,
+                audit_service=self.audit_service,
             )
 
         return self._download_repository
@@ -201,11 +266,29 @@ class ServiceContainer:
 
         if self._service_invoice_repository is None:
 
+            from app.repositories.service_invoice_repository import ServiceInvoiceRepository
+
             self._service_invoice_repository = ServiceInvoiceRepository(
-                self.database
+                self.database,
+                sync_service=None,
+                audit_service=self.audit_service,
             )
 
         return self._service_invoice_repository
+
+    @property
+    def service_recipient_repository(self):
+
+        if self._service_recipient_repository is None:
+
+            from app.repositories.service_recipient_repository import ServiceRecipientRepository
+
+            self._service_recipient_repository = ServiceRecipientRepository(
+                self.database,
+                audit_service=self.audit_service,
+            )
+
+        return self._service_recipient_repository
 
     # =====================================================
     # Dashboard Controller
@@ -215,6 +298,8 @@ class ServiceContainer:
     def dashboard_controller(self):
 
         if self._dashboard_controller is None:
+
+            from app.controllers.dashboard_controller import DashboardController
 
             self._dashboard_controller = DashboardController(
                 self
@@ -230,6 +315,8 @@ class ServiceContainer:
     def download_controller(self):
 
         if self._download_controller is None:
+            from app.controllers.download_controller import DownloadController
+
             self._download_controller = DownloadController(self)
 
         return self._download_controller
@@ -238,6 +325,8 @@ class ServiceContainer:
     def issue_controller(self):
 
         if self._issue_controller is None:
+            from app.controllers.issue_controller import IssueController
+
             self._issue_controller = IssueController(self)
 
         return self._issue_controller
@@ -246,9 +335,41 @@ class ServiceContainer:
     def management_controller(self):
 
         if self._management_controller is None:
+            from app.controllers.management_controller import ManagementController
+
             self._management_controller = ManagementController(self)
 
         return self._management_controller
+
+    @property
+    def cadastros_controller(self):
+
+        if self._cadastros_controller is None:
+            from app.controllers.cadastros_controller import CadastrosController
+
+            self._cadastros_controller = CadastrosController(self)
+
+        return self._cadastros_controller
+
+    @property
+    def equipment_controller(self):
+
+        if self._equipment_controller is None:
+            from app.controllers.equipment_controller import EquipmentController
+
+            self._equipment_controller = EquipmentController(self)
+
+        return self._equipment_controller
+
+    @property
+    def terminal_controller(self):
+
+        if self._terminal_controller is None:
+            from app.controllers.terminal_controller import TerminalController
+
+            self._terminal_controller = TerminalController(self)
+
+        return self._terminal_controller
 
     # =====================================================
     # Reset

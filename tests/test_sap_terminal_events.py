@@ -1,0 +1,370 @@
+import unittest
+
+from app.automation.sap.terminal_api_service import SapTerminalResponseRow
+from app.core.event_bus import EventBus
+from app.core.events import EXPEDIRE_TERMINAL_ROWS_ADDED
+from app.services.sap_terminal_event_service import SapTerminalEventService
+
+
+class FakeSapClient:
+    def __init__(self, rows):
+        self.rows = rows
+        self.submitted = []
+        self.calls = []
+
+    def submit(self, items):
+        batch = list(items)
+        self.calls.append(batch)
+        self.submitted.extend(batch)
+        return self.rows
+
+
+class FakeTerminalService:
+    def __init__(self, existing=None, rows_by_table=None):
+        self.existing = existing or []
+        self.rows_by_table = rows_by_table or {}
+        self.added = []
+        self.edited = []
+
+    def fetch_rows(self, table_name, *, limit=None):
+        self.last_fetch = (table_name, limit)
+        if table_name in self.rows_by_table:
+            return list(self.rows_by_table[table_name])
+        return list(self.existing)
+
+    def add_rows(self, table_name, rows):
+        self.added.append((table_name, rows))
+        return rows
+
+    def edit_rows(self, table_name, rows):
+        self.edited.append((table_name, rows))
+        return rows
+
+
+class SapTerminalEventServiceTests(unittest.TestCase):
+    def test_invoice_added_triggers_consult_and_uploads_lots(self):
+        bus = EventBus()
+        bus.clear()
+        response_rows = [
+            SapTerminalResponseRow(
+                status="OK",
+                error="",
+                data={
+                    "NotaFiscal": "001330088",
+                    "Status": "OK",
+                    "Transporte": "6101731874",
+                    "Remessa": "0839056710",
+                    "AgRe": "RE",
+                    "Material": "000000000000107338",
+                    "Lote": "0000006932",
+                    "DataNotaFiscal": "2023-08-14",
+                    "Quantidade": "1.200",
+                    "DataRecebimento": "2023-10-09",
+                    "StatusNotaFiscal": "RECEBIDA",
+                    "Placa": "TOR-0006",
+                },
+            )
+        ]
+        api = FakeSapClient(response_rows)
+        terminal = FakeTerminalService(
+            rows_by_table={
+                "Transportes": [
+                    {
+                        "TransporteId": "6101731874",
+                        "TipoOperacao": "Descarga",
+                        "NumeroTransporte": "6101731874",
+                        "VeiculoCarreta1Id": "TOR0006",
+                    }
+                ],
+                "Notas Fiscais Transporte": [
+                    {"NotaFiscalId": "NFE-1", "TransporteId": "6101731874", "Numero": "1330088"}
+                ],
+                "Motoristas": [
+                    {
+                        "CPF": "123",
+                        "Nome": "Joao",
+                        "Carreta Atual": "TOR0006",
+                        "Cavalo Atual": "CAV1234",
+                    }
+                ],
+                "Carretas": [{"Carreta": "TOR0006", "Carreta 2": "TR20000"}],
+                "Janelas de Descarga": [{"Row Id": "J1", "Hora": "08:00", "Disponivel?": "Sim"}],
+            }
+        )
+        service = SapTerminalEventService(
+            {
+                "sap_terminal_api": {
+                    "enabled": True,
+                    "auto_consult_on_invoice_add": True,
+                    "upload_consulted_lots": True,
+                    "sap_lots_table": "Base de Lotes",
+                }
+            },
+            event_bus=bus,
+            terminal_service=terminal,
+            api_client=api,
+        )
+        service.register()
+
+        bus.publish(
+            EXPEDIRE_TERMINAL_ROWS_ADDED,
+            {
+                "table_name": "Notas Fiscais Transporte",
+                "rows": [{"Numero": "1330088", "TransporteId": "6101731874"}],
+            },
+        )
+
+        self.assertEqual(api.submitted[0].operation, "C")
+        self.assertEqual(api.submitted[0].invoice_number, "1330088")
+        self.assertEqual(api.submitted[0].plate, "TOR0006")
+        self.assertEqual(terminal.added[0][0], "Base de Lotes")
+        uploaded = terminal.added[0][1][0]
+        self.assertEqual(uploaded["Número NF"], "001330088")
+        self.assertEqual(uploaded["Lote"], "0000006932")
+        self.assertEqual(uploaded["Material"], "000000000000107338")
+        self.assertEqual(uploaded["Status Nf"], "RECEBIDA")
+        self.assertEqual(terminal.edited[0][0], "Transportes")
+        transport_update = terminal.edited[0][1][0]
+        self.assertEqual(transport_update["MotoristaId"], "123")
+        self.assertEqual(transport_update["VeiculoCavaloId"], "CAV1234")
+        self.assertEqual(transport_update["VeiculoCarreta1Id"], "TOR0006")
+        self.assertEqual(transport_update["VeiculoCarreta2Id"], "TR20000")
+
+    def test_second_invoice_does_not_repeat_vehicle_assignment(self):
+        bus = EventBus()
+        bus.clear()
+        api = FakeSapClient(
+            [
+                SapTerminalResponseRow(
+                    status="OK",
+                    data={
+                        "NotaFiscal": "001330089",
+                        "Status": "OK",
+                        "Transporte": "6101731874",
+                        "Material": "000000000000107338",
+                        "Lote": "0000006933",
+                        "Placa": "TOR-0006",
+                    },
+                )
+            ]
+        )
+        terminal = FakeTerminalService(
+            rows_by_table={
+                "Transportes": [
+                    {
+                        "TransporteId": "6101731874",
+                        "TipoOperacao": "Descarga",
+                        "VeiculoCarreta1Id": "TOR0006",
+                    }
+                ],
+                "Notas Fiscais Transporte": [
+                    {"NotaFiscalId": "NFE-1", "TransporteId": "6101731874", "Numero": "1330088"},
+                    {"NotaFiscalId": "NFE-2", "TransporteId": "6101731874", "Numero": "1330089"},
+                ],
+                "Motoristas": [
+                    {"CPF": "123", "Carreta Atual": "TOR0006", "Cavalo Atual": "CAV1234"}
+                ],
+            }
+        )
+        service = SapTerminalEventService(
+            {
+                "sap_terminal_api": {
+                    "enabled": True,
+                    "auto_consult_on_invoice_add": True,
+                    "upload_consulted_lots": True,
+                }
+            },
+            event_bus=bus,
+            terminal_service=terminal,
+            api_client=api,
+        )
+        service.register()
+
+        bus.publish(
+            EXPEDIRE_TERMINAL_ROWS_ADDED,
+            {
+                "table_name": "Notas Fiscais Transporte",
+                "rows": [{"Numero": "1330089", "TransporteId": "6101731874"}],
+            },
+        )
+
+        self.assertEqual(api.submitted[0].operation, "C")
+        self.assertEqual(terminal.edited, [])
+
+    def test_consult_uses_transport_number_not_internal_transport_id(self):
+        bus = EventBus()
+        bus.clear()
+        api = FakeSapClient(
+            [
+                SapTerminalResponseRow(
+                    status="OK",
+                    data={
+                        "NotaFiscal": "001912881",
+                        "Status": "OK",
+                        "Material": "000000000000107338",
+                        "Lote": "0000006932",
+                    },
+                )
+            ]
+        )
+        terminal = FakeTerminalService(
+            rows_by_table={
+                "Transportes": [
+                    {
+                        "TransporteId": "45211605649199412402",
+                        "TipoOperacao": "Descarga",
+                        "NumeroTransporte": "6102252118",
+                        "VeiculoCarreta1Id": "TSG0001",
+                    }
+                ],
+                "Notas Fiscais Transporte": [
+                    {
+                        "NotaFiscalId": "NFE-1",
+                        "TransporteId": "45211605649199412402",
+                        "Numero": "1912881",
+                    }
+                ],
+            }
+        )
+        service = SapTerminalEventService(
+            {
+                "sap_terminal_api": {
+                    "enabled": True,
+                    "auto_consult_on_invoice_add": True,
+                    "upload_consulted_lots": True,
+                }
+            },
+            event_bus=bus,
+            terminal_service=terminal,
+            api_client=api,
+        )
+        service.register()
+
+        bus.publish(
+            EXPEDIRE_TERMINAL_ROWS_ADDED,
+            {
+                "table_name": "Notas Fiscais Transporte",
+                "rows": [{"Numero": "1912881", "TransporteId": "45211605649199412402"}],
+            },
+        )
+
+        self.assertEqual(api.submitted[0].transport, "6102252118")
+        uploaded = terminal.added[0][1][0]
+        self.assertEqual(uploaded["Transporte"], "6102252118")
+
+    def test_consult_many_submits_all_invoices_in_one_sap_call(self):
+        api = FakeSapClient(
+            [
+                SapTerminalResponseRow(
+                    status="OK",
+                    data={"NotaFiscal": "001000001", "Status": "OK"},
+                ),
+                SapTerminalResponseRow(
+                    status="OK",
+                    data={"NotaFiscal": "001000002", "Status": "OK"},
+                ),
+            ]
+        )
+        terminal = FakeTerminalService(rows_by_table={"Notas Fiscais Transporte": []})
+        service = SapTerminalEventService(
+            {"sap_terminal_api": {"enabled": True, "upload_consulted_lots": True}},
+            event_bus=EventBus(),
+            terminal_service=terminal,
+            api_client=api,
+        )
+
+        service.handle_consult_many(
+            [
+                {
+                    "NotaFiscalId": "NFE-1",
+                    "Numero": "1000001",
+                    "transport_record": {
+                        "TipoOperacao": "Descarga",
+                        "NumeroTransporte": "12918579",
+                        "VeiculoCarreta1Id": "TSG0001",
+                    },
+                },
+                {
+                    "NotaFiscalId": "NFE-2",
+                    "Numero": "1000002",
+                    "transport_record": {
+                        "TipoOperacao": "Descarga",
+                        "NumeroTransporte": "12918579",
+                        "VeiculoCarreta1Id": "TSG0001",
+                    },
+                },
+            ]
+        )
+
+        self.assertEqual(len(api.calls), 1)
+        self.assertEqual(len(api.calls[0]), 2)
+        self.assertEqual([item.invoice_number for item in api.calls[0]], ["1000001", "1000002"])
+        self.assertTrue(all(item.transport == "12918579" for item in api.calls[0]))
+
+    def test_consult_updates_existing_lot_by_stable_row_id(self):
+        response = SapTerminalResponseRow(
+            status="OK",
+            error="",
+            data={
+                "NotaFiscal": "001330088",
+                "Status": "OK",
+                "Transporte": "6101731874",
+                "Material": "000000000000107338",
+                "Lote": "0000006932",
+                "Quantidade": "2.000",
+            },
+        )
+        row_id = SapTerminalEventService._consult_row_to_lot(response.data, {})["Row Id"]
+        terminal = FakeTerminalService(existing=[{"Row Id": row_id, "_RowNumber": 7, "Quantidade": "1.000"}])
+        service = SapTerminalEventService(
+            {"sap_terminal_api": {"enabled": True}},
+            event_bus=EventBus(),
+            terminal_service=terminal,
+            api_client=FakeSapClient([response]),
+        )
+
+        service.upload_consulted_lots([response])
+
+        self.assertEqual(terminal.added, [])
+        self.assertEqual(terminal.edited[0][0], "Base de Lotes")
+        self.assertEqual(terminal.edited[0][1][0]["_RowNumber"], 7)
+        self.assertEqual(terminal.edited[0][1][0]["Quantidade"], "2.000")
+
+    def test_resolves_homologation_endpoint_from_environment(self):
+        url = SapTerminalEventService._settings_url(
+            {
+                "environment": "homologacao",
+                "homologation_url": "https://homolog.example/sap",
+                "production_url": "https://prod.example/sap",
+            }
+        )
+
+        self.assertEqual(url, "https://homolog.example/sap")
+
+    def test_production_environment_requires_endpoint(self):
+        with self.assertRaisesRegex(ValueError, "producao"):
+            SapTerminalEventService._settings_url(
+                {
+                    "environment": "producao",
+                    "homologation_url": "https://homolog.example/sap",
+                    "production_url": "",
+                }
+            )
+
+    def test_builds_authorization_header_from_settings(self):
+        headers = SapTerminalEventService._settings_headers(
+            {"authorization_header": "Basic TOKEN"}
+        )
+
+        self.assertEqual(headers["Authorization"], "Basic TOKEN")
+
+    def test_builds_basic_authorization_when_only_token_is_configured(self):
+        headers = SapTerminalEventService._settings_headers(
+            {"authorization_header": "TOKEN"}
+        )
+
+        self.assertEqual(headers["Authorization"], "Basic TOKEN")
+
+
+if __name__ == "__main__":
+    unittest.main()

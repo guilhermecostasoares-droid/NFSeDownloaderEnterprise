@@ -13,6 +13,16 @@ class PortalAutomationError(RuntimeError):
     pass
 
 
+class BrowserClosedError(PortalAutomationError):
+    pass
+
+
+def is_browser_closed_error(error: Exception) -> bool:
+    if isinstance(error, BrowserClosedError):
+        return True
+    return "has been closed" in str(error).lower()
+
+
 class NFSeDownloadService:
     """Automação do Emissor Nacional após autenticação manual do usuário."""
 
@@ -140,6 +150,10 @@ class NFSeDownloadService:
                     "O portal não disponibilizou todos os arquivos solicitados."
                 )
         except Exception as error:
+            if is_browser_closed_error(error):
+                raise BrowserClosedError(
+                    "O navegador foi fechado. A fila de download foi interrompida."
+                ) from error
             result["status"] = "Erro"
             result["details"] = str(error)
         finally:
@@ -363,6 +377,10 @@ class NFSeDownloadService:
                     container, "pdf", path, overwrite
                 )
         except Exception as error:
+            if is_browser_closed_error(error):
+                raise BrowserClosedError(
+                    "O navegador foi fechado. A fila de download foi interrompida."
+                ) from error
             result["status"] = "Erro"
             result["details"] = str(error)
         finally:

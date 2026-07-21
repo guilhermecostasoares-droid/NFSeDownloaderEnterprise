@@ -5,7 +5,11 @@ from PySide6.QtCore import QThread, Signal
 from app.automation.browser.browser_service import BrowserService
 from app.automation.browser.browser_session import BrowserSession
 from app.automation.browser.playwright_manager import PlaywrightManager
-from app.automation.nfse.download_service import NFSeDownloadService
+from app.automation.nfse.download_service import (
+    BrowserClosedError,
+    NFSeDownloadService,
+    is_browser_closed_error,
+)
 from app.automation.nfse.invoice_utils import build_date_intervals
 
 
@@ -102,8 +106,16 @@ class DownloadWorker(QThread):
                 self.cancelled.emit()
             else:
                 self.completed.emit()
+        except BrowserClosedError as error:
+            self.log.emit("WARNING", str(error))
+            self.cancelled.emit()
         except Exception as error:
-            if self.cancel_event.is_set():
+            if self.cancel_event.is_set() or is_browser_closed_error(error):
+                if is_browser_closed_error(error):
+                    self.log.emit(
+                        "WARNING",
+                        "O navegador foi fechado. A fila de download foi interrompida.",
+                    )
                 self.cancelled.emit()
             else:
                 self.failed.emit(str(error))

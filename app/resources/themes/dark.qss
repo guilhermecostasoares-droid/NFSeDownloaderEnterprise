@@ -343,3 +343,238 @@ Filter Panel
     border:1px solid #2E86DE;
 
 }
+
+#TerminalPage, #TerminalSchedulePage, #TerminalAppSheetPage { background: transparent; }
+#ScheduleToolbar, #ScheduleLegend, #SchedulePanel, #TerminalNavPanel, #TerminalWorkspace, #AppSheetHeader, #AppSheetGroupPanel {
+    background: #111827;
+    border: 1px solid #334155;
+    border-radius: 14px;
+}
+#ScheduleModeButton:checked, #AppSheetPrimaryButton { background: #28a745; color: white; border: none; }
+#ScheduleTodayButton { background: #14532d; color: #bbf7d0; border-color: #166534; }
+#SchedulePanelTitle, #ScheduleDateLabel, #AppSheetViewTitle, #AppSheetBrand { color: #f8fafc; font-weight: 700; }
+#SchedulePanelCount, #AppSheetMuted, #AppSheetStatus { color: #94a3b8; }
+#AppSheetRail { background: #0f172a; border-right: 1px solid #334155; }
+#AppSheetRail::item:selected { background: #14532d; color: #bbf7d0; }
+#AppSheetSearch { background: #1f2937; border: 1px solid #334155; border-radius: 20px; color: #f8fafc; }
+#AppSheetGalleryCard { background: #111827; border: 1px solid #334155; color: #f8fafc; }
+
+/* ===========================
+   EXPEDIRE UX REFRESH 2026
+=========================== */
+
+QMainWindow, QWidget {
+    font-family: "Segoe UI", "Arial", "Tahoma";
+    color: #e5edf0;
+}
+
+QWidget {
+    background: #0f1412;
+}
+
+QLabel {
+    background: transparent;
+}
+
+#Header {
+    background: #121a17;
+    border-bottom: 1px solid #22342d;
+}
+
+#HeaderLogo {
+    background: #23a05d;
+    color: #ffffff;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 900;
+}
+
+#HeaderTitle {
+    color: #f8fafc;
+    font-size: 17px;
+    font-weight: 900;
+}
+
+#HeaderVersion {
+    color: #9fb5ab;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+#HeaderUser {
+    background: #142d23;
+    color: #bbf7d0;
+    border: 1px solid #1f8a4c;
+    border-radius: 18px;
+    padding: 7px 14px;
+    font-weight: 800;
+}
+
+#ThemeButton, #MenuButton, #SecondaryButton {
+    background: #17221e;
+    color: #e5edf0;
+    border: 1px solid #2d443b;
+    border-radius: 8px;
+    padding: 7px 14px;
+    font-weight: 800;
+}
+
+#ThemeButton:hover, #MenuButton:hover, #SecondaryButton:hover {
+    background: #1f362c;
+    border-color: #23a05d;
+    color: #ffffff;
+}
+
+#Sidebar {
+    background: #0b1511;
+    border-right: 1px solid #1b2d26;
+}
+
+#SidebarLogo {
+    color: #ffffff;
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 1px;
+}
+
+#SidebarSubtitle {
+    color: #7f988d;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+#SidebarVersion {
+    color: #7f988d;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+#SidebarButton {
+    background: transparent;
+    color: #c6d4ce;
+    border: none;
+    border-radius: 8px;
+    text-align: left;
+    padding-left: 14px;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+#SidebarButton:hover {
+    background: #172d24;
+    color: #ffffff;
+}
+
+#SidebarButton[active="true"] {
+    background: #1f8a4c;
+    color: #ffffff;
+    font-weight: 900;
+}
+
+#MainMenuPage, #TerminalPage, #TerminalSchedulePage, #TerminalAppSheetPage {
+    background: #0f1412;
+}
+
+#MenuEyebrow {
+    color: #58d68d;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 1px;
+}
+
+#MenuTitle {
+    color: #f8fafc;
+    font-size: 28px;
+    font-weight: 900;
+}
+
+#MenuSubtitle {
+    color: #a8b8b0;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+#MenuCard {
+    background: #131d19;
+    border: 1px solid #263b33;
+    border-radius: 8px;
+}
+
+#MenuCard:hover {
+    background: #17251f;
+    border: 1px solid #23a05d;
+}
+
+#MenuCardIcon {
+    background: #142d23;
+    color: #bbf7d0;
+    border: 1px solid #1f8a4c;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 900;
+}
+
+#MenuCardTitle {
+    color: #f8fafc;
+    font-size: 16px;
+    font-weight: 900;
+}
+
+#MenuCardDescription {
+    color: #a8b8b0;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+#MenuCardAction {
+    color: #58d68d;
+    font-size: 12px;
+    font-weight: 900;
+}
+
+QLineEdit, QComboBox, QDateEdit, QSpinBox {
+    background: #131d19;
+    color: #f8fafc;
+    border: 1px solid #2d443b;
+    border-radius: 8px;
+    min-height: 34px;
+    padding: 5px 10px;
+}
+
+QLineEdit:focus, QComboBox:focus, QDateEdit:focus, QSpinBox:focus {
+    border: 1px solid #23a05d;
+}
+
+QPushButton {
+    background: #17221e;
+    color: #e5edf0;
+    border: 1px solid #2d443b;
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-weight: 800;
+}
+
+QPushButton:hover {
+    background: #1f362c;
+    border-color: #23a05d;
+}
+
+QTableWidget {
+    background: #131d19;
+    color: #e5edf0;
+    border: 1px solid #263b33;
+    border-radius: 8px;
+    alternate-background-color: #101916;
+    selection-background-color: #214c36;
+    selection-color: #ffffff;
+    gridline-color: #24362f;
+    font-size: 12px;
+}
+
+QHeaderView::section {
+    background: #0b1511;
+    color: #ffffff;
+    border: none;
+    padding: 8px;
+    font-weight: 900;
+}

@@ -40,7 +40,15 @@ class ConfigManager:
             self._local_config = json.loads(
                 self.local_config_file.read_text(encoding="utf-8")
             )
-            self.config.update(self._local_config)
+            self._deep_merge(self.config, self._local_config)
+
+    @staticmethod
+    def _deep_merge(base: dict, overlay: dict) -> None:
+        for key, value in overlay.items():
+            if isinstance(value, dict) and isinstance(base.get(key), dict):
+                ConfigManager._deep_merge(base[key], value)
+            else:
+                base[key] = value
 
     def save(self):
         self.local_config_file.write_text(

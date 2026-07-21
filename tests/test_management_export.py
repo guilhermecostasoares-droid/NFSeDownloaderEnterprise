@@ -21,6 +21,28 @@ class ManagementExportTest(unittest.TestCase):
 
         self.assertEqual(row["Descricao NFS-e"], "Descricao arquivada da NFS-e")
         self.assertEqual(row["Data emissao"], "01/06/2026")
+        self.assertEqual(row["Emissao"], "Emitida")
+
+    def test_management_export_shows_pending_emission_without_nfse(self):
+        record = ServiceInvoiceRecord(
+            customer_invoice="2051949",
+            service_value=150.0,
+            issue_status="Emissão Pendente",
+        )
+
+        row = management_export_row(record)
+
+        self.assertEqual(row["Emissao"], "Emissão Pendente")
+
+    def test_management_export_shows_sem_custo_sap_without_value(self):
+        record = ServiceInvoiceRecord(
+            customer_invoice="2051949",
+            service_value=0,
+        )
+
+        row = management_export_row(record)
+
+        self.assertEqual(row["Emissao"], "Sem custo SAP")
 
     def test_download_export_uses_importable_headers(self):
         record = ServiceInvoiceRecord(

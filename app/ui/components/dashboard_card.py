@@ -1,4 +1,5 @@
-from PySide6.QtGui import QColor, QFont
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor, QCursor, QFont
 from PySide6.QtWidgets import (
     QFrame,
     QGraphicsDropShadowEffect,
@@ -12,17 +13,9 @@ from PySide6.QtWidgets import (
 class DashboardCard(QFrame):
     """
     Card reutilizável para KPIs do sistema.
-
-    Exemplo:
-
-        DashboardCard(
-            title="XML Baixados",
-            value="1520",
-            icon="📄",
-            color="#2E86DE",
-            footer="+18 hoje"
-        )
     """
+
+    clicked = Signal()
 
     def __init__(
         self,
@@ -31,12 +24,16 @@ class DashboardCard(QFrame):
         icon: str = "📄",
         color: str = "#2E86DE",
         footer: str = "",
+        filter_data: dict | None = None,
     ):
         super().__init__()
 
         self.color = color
+        self.filter_data = dict(filter_data or {})
 
         self.setObjectName("DashboardCard")
+        self.setCursor(QCursor(Qt.PointingHandCursor))
+        self.setToolTip("Clique para abrir a gestão filtrada")
 
         self.setMinimumHeight(135)
         self.setMaximumHeight(150)
@@ -170,3 +167,22 @@ class DashboardCard(QFrame):
         self.valueLabel.setStyleSheet(
             f"color:{color};"
         )
+
+    # =========================================================
+
+    def setFilterData(self, filter_data):
+
+        self.filter_data = dict(filter_data or {})
+
+    def filterData(self):
+
+        return dict(self.filter_data)
+
+    # =========================================================
+
+    def mouseReleaseEvent(self, event):
+
+        if event.button() == Qt.LeftButton:
+            self.clicked.emit()
+
+        super().mouseReleaseEvent(event)

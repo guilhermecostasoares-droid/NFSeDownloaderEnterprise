@@ -96,14 +96,24 @@ class PfxCertificate:
 
     @staticmethod
     def _extract_cnpj(subject):
-        matches = re.findall(r"(?<!\d)\d{14}(?!\d)", subject)
-        return matches[-1] if matches else ""
+        text = str(subject or "")
+        # e-CNPJ: CN=RAZAO SOCIAL:##############
+        cn_match = re.search(r":(\d{14})(?:,|$)", text)
+        if cn_match:
+            return cn_match.group(1)
+        matches = re.findall(r"(?<!\d)\d{14}(?!\d)", text)
+        # Prefer the first (usually CN); OU extras can appear later.
+        return matches[0] if matches else ""
 
 
 class AdnApiClient:
     DISTRIBUTION_URL = "https://adn.nfse.gov.br/contribuintes"
     DANFSE_URL = "https://adn.nfse.gov.br/danfse"
     SEFIN_URL = "https://sefin.nfse.gov.br/SefinNacional"
+
+    HOMOLOG_DISTRIBUTION_URL = "https://adn.producaorestrita.nfse.gov.br/contribuintes"
+    HOMOLOG_DANFSE_URL = "https://adn.producaorestrita.nfse.gov.br/danfse"
+    HOMOLOG_SEFIN_URL = "https://sefin.producaorestrita.nfse.gov.br/SefinNacional"
 
     def __init__(
         self,
@@ -112,6 +122,7 @@ class AdnApiClient:
         cancel_event=None,
         on_wait=None,
         minimum_interval=1.0,
+        environment="producao",
     ):
         self.session = requests.Session()
         self.session.cert = cert_files
@@ -126,6 +137,11 @@ class AdnApiClient:
         self.on_wait = on_wait
         self.minimum_interval = float(minimum_interval)
         self._last_request_at = 0.0
+        self.environment = str(environment or "producao").lower()
+        if self.environment.startswith("homolog"):
+            self.DISTRIBUTION_URL = self.HOMOLOG_DISTRIBUTION_URL
+            self.DANFSE_URL = self.HOMOLOG_DANFSE_URL
+            self.SEFIN_URL = self.HOMOLOG_SEFIN_URL
 
     def close(self):
         self.session.close()
@@ -167,6 +183,150 @@ class AdnApiClient:
             if self._is_nfse_xml(root):
                 return document.content
         raise AdnApiError("A API da Sefin não retornou um XML de NFS-e válido.")
+
+    def check_municipality_agreement(self, municipality_code: str) -> dict:
+        """Consulta convênio municipal no ADN (parametrização)."""
+        code = re.sub(r"\D", "", str(municipality_code or ""))
+        if len(code) != 7:
+            raise AdnApiError("Código IBGE do município inválido (7 dígitos).")
+        # Endpoint oficial de parametrização / convênio
+        base = self.DISTRIBUTION_URL.replace("/contribuintes", "")
+        url = f"{base}/parametrizacao/{code}/convenio"
+        try:
+            response = self._get(url)
+        except AdnApiError as error:
+            message = str(error)
+            if "404" in message or "não encontrado" in message.lower():
+                return {
+                    "municipality_code": code,
+                    "conveniado": False,
+                    "emissor_nacional": False,
+                    "raw": {},
+                    "detail": message,
+                }
+            raise
+        data = self._json_or_empty(response)
+        # Respostas variam; normaliza flags comuns
+        text = json.dumps(data, ensure_ascii=False).lower()
+        conveniado = any(
+            token in text
+            for token in ("convenio", "conveniado", "aderente", "ativo", "habilitado")
+        )
+        if "situacao" in data:
+            situacao = str(data.get("situacao") or "").lower()
+            conveniado = situacao in {"1", "ativo", "habilitado", "conveniado", "s", "sim"}
+        for key in ("convenio", "conveniado", "aderente", "habilitado"):
+            if key in data:
+                conveniado = bool(data[key])
+        return {
+            "municipality_code": code,
+            "conveniado": conveniado,
+            "raw": data,
+            "detail": "",
+        }
+
+    def submit_dps(self, signed_xml: str | bytes) -> dict:
+        """POST síncrono da DPS assinada → NFS-e autorizada."""
+        payload = {"dpsXmlGZipB64": self._gzip_b64(signed_xml)}
+        response = self._post(
+            f"{self.SEFIN_URL}/nfse",
+            json_body=payload,
+            accept_statuses={200, 201},
+        )
+        data = self._json_or_empty(response)
+        access_key = str(
+            data.get("chaveAcesso") or data.get("chaveacesso") or ""
+        ).strip()
+        id_dps = str(data.get("idDps") or data.get("iddps") or "").strip()
+        xml_b64 = (
+            data.get("nfseXmlGZipB64")
+            or data.get("nfsexmlgzipb64")
+            or data.get("nfseXml")
+            or ""
+        )
+        nfse_xml = b""
+        if xml_b64:
+            nfse_xml = self._decode_document(
+                xml_b64.encode() if isinstance(xml_b64, str) else bytes(xml_b64)
+            )
+        if not access_key and not nfse_xml:
+            errors = self._format_sefin_errors(data)
+            raise AdnApiError(errors or "SEFIN não retornou chave de acesso nem XML.")
+        return {
+            "access_key": access_key,
+            "id_dps": id_dps,
+            "nfse_xml": nfse_xml,
+            "raw": data,
+            "alerts": data.get("alertas") or data.get("alerts"),
+        }
+
+    def get_dps(self, id_dps: str) -> dict:
+        response = self._get(f"{self.SEFIN_URL}/dps/{id_dps}")
+        data = self._json_or_empty(response)
+        return {
+            "access_key": str(
+                data.get("chaveAcesso") or data.get("chaveacesso") or ""
+            ).strip(),
+            "raw": data,
+        }
+
+    def _post(self, url, *, json_body=None, data=None, accept_statuses=None):
+        accept_statuses = set(accept_statuses or {200, 201})
+        response = None
+        for attempt in range(5):
+            elapsed = time.monotonic() - self._last_request_at
+            if elapsed < self.minimum_interval:
+                self._wait(self.minimum_interval - elapsed)
+            try:
+                response = self.session.post(
+                    url,
+                    json=json_body,
+                    data=data,
+                    timeout=self.timeout,
+                    headers={"Content-Type": "application/json"},
+                )
+                self._last_request_at = time.monotonic()
+            except requests.RequestException as error:
+                if attempt == 4:
+                    raise AdnApiError(
+                        f"Falha de comunicação com a API da SEFIN: {error}"
+                    ) from error
+                self._wait_retry(attempt, "Falha temporária de comunicação")
+                continue
+
+            if response.status_code not in {429, 502, 503, 504}:
+                break
+            if attempt == 4:
+                break
+            self.minimum_interval = max(
+                self.minimum_interval,
+                5.0 if response.status_code == 429 else 3.0,
+            )
+            retry_after = response.headers.get("Retry-After", "")
+            try:
+                seconds = max(1.0, float(retry_after))
+            except (TypeError, ValueError):
+                seconds = (5, 15, 30, 60)[min(attempt, 3)]
+            reason = (
+                "Limite temporário da API atingido"
+                if response.status_code == 429
+                else f"API temporariamente indisponível (HTTP {response.status_code})"
+            )
+            self._notify_wait(f"{reason}. Nova tentativa em {seconds:.0f}s.")
+            self._wait(seconds)
+
+        if response is None:
+            raise AdnApiError("A API da SEFIN não retornou uma resposta.")
+
+        if response.status_code in {401, 403}:
+            raise AdnApiError(
+                "A API recusou o certificado ou o CNPJ não possui autorização para emitir."
+            )
+        if response.status_code not in accept_statuses:
+            data = self._json_or_empty(response)
+            message = self._format_sefin_errors(data) or self._error_message(response)
+            raise AdnApiError(f"SEFIN HTTP {response.status_code}: {message}")
+        return response
 
     def _get(self, url):
         response = None
@@ -409,10 +569,56 @@ class AdnApiClient:
         return any(cls._local_name(item.tag).lower() == "infnfse" for item in root.iter())
 
     @staticmethod
+    def _gzip_b64(xml: str | bytes) -> str:
+        raw = xml.encode("utf-8") if isinstance(xml, str) else bytes(xml)
+        compressed = gzip.compress(raw)
+        return base64.b64encode(compressed).decode("ascii")
+
+    @staticmethod
+    def _json_or_empty(response) -> dict:
+        try:
+            data = response.json()
+        except Exception:
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    @classmethod
+    def _format_sefin_errors(cls, data: dict) -> str:
+        if not data:
+            return ""
+        errors = data.get("erros") or data.get("errors") or data.get("Erros") or []
+        if isinstance(errors, dict):
+            errors = [errors]
+        parts = []
+        for item in errors:
+            if not isinstance(item, dict):
+                parts.append(str(item))
+                continue
+            codigo = item.get("Codigo") or item.get("codigo") or ""
+            descricao = item.get("Descricao") or item.get("descricao") or ""
+            complemento = item.get("Complemento") or item.get("complemento") or ""
+            chunk = " — ".join(
+                part for part in (str(codigo), str(descricao), str(complemento)) if part
+            )
+            if chunk:
+                parts.append(chunk)
+        if parts:
+            return "; ".join(parts)
+        return str(
+            data.get("mensagem")
+            or data.get("message")
+            or data.get("title")
+            or ""
+        )
+
+    @staticmethod
     def _error_message(response):
         try:
             data = response.json()
             if isinstance(data, dict):
+                formatted = AdnApiClient._format_sefin_errors(data)
+                if formatted:
+                    return formatted
                 return str(data.get("mensagem") or data.get("message") or data)
         except Exception:
             pass
