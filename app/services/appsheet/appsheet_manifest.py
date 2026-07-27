@@ -14,15 +14,18 @@ from app.services.appsheet.amb_workspace import (
     MATERIAIS_EM_TRANSITO_COLUMNS,
     MATERIAIS_EM_TRANSITO_TABLE,
 )
+from app.services.appsheet.amb_workspace import COMMON_COLUMNS as AMB_COMMON_COLUMNS
 from app.services.appsheet.canonical_operations import (
     CANONICAL_TABLE_HEADERS,
     OPERADORES_ATIVOS_COLUMNS,
     OPERADORES_ATIVOS_TABLE,
 )
-from app.services.appsheet.lotes_operacionais import (
-    IMAGENS_TABLE,
-    TIPOS_ANOMALIA,
+from app.services.appsheet.checklist_normalizado import (
+    CHECKLIST_NORMALIZADO_COLUMNS,
+    CHECKLIST_NORMALIZADO_TABLE,
 )
+from app.services.appsheet.checklists_operacionais import OPERATIONAL_CHECKLIST_SPECS
+from app.services.appsheet.column_types import ColumnTypeInfo, resolve_appsheet_type
 from app.services.appsheet.equipamentos_indicadores import (
     ALERTAS_PREVENTIVA_COLUMNS,
     ALERTAS_PREVENTIVA_TABLE,
@@ -31,28 +34,24 @@ from app.services.appsheet.equipamentos_indicadores import (
     PECAS_ALERTAS_COLUMNS,
     PECAS_CRITICAS_ALERTAS_TABLE,
 )
-from app.services.appsheet.inventario_rotativo import (
-    INVENTARIO_ROTATIVO_COLUMNS,
-    INVENTARIO_ROTATIVO_TABLE,
-)
-from app.services.appsheet.reconciliacao_sap import (
-    RECONCILIACAO_SAP_COLUMNS,
-    RECONCILIACAO_SAP_TABLE,
-    SAP_FIORI_OPERACOES_TABLE,
-)
-from app.services.appsheet.amb_workspace import COMMON_COLUMNS as AMB_COMMON_COLUMNS
-
-from app.services.appsheet.checklist_normalizado import (
-    CHECKLIST_NORMALIZADO_COLUMNS,
-    CHECKLIST_NORMALIZADO_TABLE,
-)
-from app.services.appsheet.checklists_operacionais import OPERATIONAL_CHECKLIST_SPECS
-from app.services.appsheet.column_types import ColumnTypeInfo, resolve_appsheet_type
 from app.services.appsheet.estoque_atual import ESTOQUE_ATUAL_COLUMNS, ESTOQUE_ATUAL_TABLE
 from app.services.appsheet.eventos_lote import EVENTOS_LOTE_COLUMNS, EVENTOS_LOTE_TABLE
 from app.services.appsheet.homologacao_terminal import (
     HOMOLOGACAO_TERMINAL_COLUMNS,
     HOMOLOGACAO_TERMINAL_TABLE,
+)
+from app.services.appsheet.inventario_rotativo import (
+    INVENTARIO_ROTATIVO_COLUMNS,
+    INVENTARIO_ROTATIVO_TABLE,
+)
+from app.services.appsheet.lotes_operacionais import (
+    IMAGENS_TABLE,
+    TIPOS_ANOMALIA,
+)
+from app.services.appsheet.reconciliacao_sap import (
+    RECONCILIACAO_SAP_COLUMNS,
+    RECONCILIACAO_SAP_TABLE,
+    SAP_FIORI_OPERACOES_TABLE,
 )
 from app.services.appsheet.requisitos_amb2026_terminal import (
     REQUISITOS_AMB2026_TERMINAL_COLUMNS,
@@ -553,9 +552,7 @@ class AppSheetManifest:
                 priority=priority,
             )
 
-        for localizacao_name in ("Localização", "Localizacao"):
-            if localizacao_name in tables:
-                continue
+        if "Localização" not in tables:
             domain_id, domain_label, priority = table_domain("Localização")
             localizacao_columns = (
                 "Chave",
@@ -566,8 +563,8 @@ class AppSheetManifest:
                 "Status",
                 "Observacoes",
             )
-            tables[localizacao_name] = TableDefinition(
-                name=localizacao_name,
+            tables["Localização"] = TableDefinition(
+                name="Localização",
                 domain_id=domain_id,
                 domain_label=domain_label,
                 columns=tuple(
@@ -1094,7 +1091,7 @@ class AppSheetManifest:
                             ref_table=canonical_refs.get((table_name, column), (None, None))[0],
                             ref_key=canonical_refs.get((table_name, column), (None, None))[1],
                             is_enum_list=(
-                                (table_name == "Transportes" and column == "Destino")
+                                table_name == "Transportes" and column == "Destino"
                             ),
                         ),
                     )

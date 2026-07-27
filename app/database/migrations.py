@@ -3,7 +3,6 @@ class Migrations:
     def run(database):
         Migrations.create_downloads(database)
         Migrations.create_settings(database)
-        Migrations.create_municipios(database)
         Migrations.create_logs(database)
         Migrations.create_operational_audit_log(database)
         Migrations.create_service_invoices(database)
@@ -48,17 +47,6 @@ class Migrations:
             CREATE TABLE IF NOT EXISTS configuracoes(
                 chave TEXT PRIMARY KEY,
                 valor TEXT
-            )
-            """
-        )
-
-    @staticmethod
-    def create_municipios(database):
-        database.execute(
-            """
-            CREATE TABLE IF NOT EXISTS municipios(
-                id BIGSERIAL PRIMARY KEY,
-                nome TEXT UNIQUE
             )
             """
         )

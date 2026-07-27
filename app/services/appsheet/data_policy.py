@@ -8,7 +8,6 @@ from __future__ import annotations
 CADASTRO_TABLES = frozenset(
     {
         "Clientes",
-        "Localizacao",
         "Localização",
         "Motoristas",
         "Produtos",

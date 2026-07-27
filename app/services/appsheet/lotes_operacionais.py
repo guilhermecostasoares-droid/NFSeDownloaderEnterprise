@@ -295,7 +295,7 @@ def build_lotes_operacionais_rows(
     invoice_rows = build_lote_notas_fiscais_rows(row_provider)
     anomalia_rows = build_anomalias_lote_rows(row_provider)
     reclass_rows = build_reclassificacoes_lote_rows(row_provider)
-    localizacao_rows = row_provider("Localizacao") or row_provider("Localização")
+    localizacao_rows = row_provider("Localização")
     cliente_rows = row_provider("Clientes")
 
     invoices_by_lote = _index_many(invoice_rows, "LoteId")
