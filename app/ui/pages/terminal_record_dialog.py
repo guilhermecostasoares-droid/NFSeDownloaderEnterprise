@@ -147,6 +147,8 @@ class TerminalRecordDialog(QDialog):
                 ref_options_loader=self._ref_options_loader,
                 on_changed=self._on_ref_changed if self._should_watch(column.name) else None,
             )
+            if self._is_autofill_display_only(column.name):
+                field.setEnabled(False)
             self._fields[column.name] = field
             type_label = column.resolved_type().appsheet_type.value
             label = f"{display} [{type_label}]" + (" *" if column.required else "")
@@ -160,6 +162,10 @@ class TerminalRecordDialog(QDialog):
             ):
                 field.currentIndexChanged.connect(
                     lambda _i, n=column.name: self._on_ref_changed(n)
+                )
+            elif self._should_watch(column.name) and hasattr(field, "editingFinished"):
+                field.editingFinished.connect(
+                    lambda n=column.name: self._on_ref_changed(n)
                 )
 
         if self.table.name == "Transportes":
@@ -204,6 +210,12 @@ class TerminalRecordDialog(QDialog):
         if self._formula_engine is None:
             return False
         return column_name in self._formula_engine.trigger_columns(self.table.name)
+
+    def _is_autofill_display_only(self, column_name: str) -> bool:
+        return self.table.name == "Prioridades Materiais" and column_name in {
+            "Info1",
+            "Quantidade em estoque",
+        }
 
     def _on_ref_changed(self, column_name: str):
         if self._formula_engine is None:

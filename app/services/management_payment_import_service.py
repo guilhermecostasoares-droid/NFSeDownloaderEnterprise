@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 from pathlib import Path
 
 import pandas as pd
@@ -69,11 +70,9 @@ class ManagementPaymentImportService:
     @staticmethod
     def _normalize(value) -> str:
         text = str(value or "").strip().lower()
-        replacements = str.maketrans(
-            "áàâãéêíóôõúçÁÀÂÃÉÊÍÓÔÕÚÇ",
-            "aaaaeeioooucAAAAEEIOOOUC",
-        )
-        return " ".join(text.translate(replacements).split())
+        normalized = unicodedata.normalize("NFKD", text)
+        without_marks = "".join(char for char in normalized if not unicodedata.combining(char))
+        return " ".join(without_marks.split())
 
     @staticmethod
     def _normalize_number(value) -> str:

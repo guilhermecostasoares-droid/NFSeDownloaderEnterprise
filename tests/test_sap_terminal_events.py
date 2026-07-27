@@ -117,18 +117,39 @@ class SapTerminalEventServiceTests(unittest.TestCase):
         self.assertEqual(api.submitted[0].operation, "C")
         self.assertEqual(api.submitted[0].invoice_number, "1330088")
         self.assertEqual(api.submitted[0].plate, "TOR0006")
-        self.assertEqual(terminal.added[0][0], "Base de Lotes")
+        self.assertEqual(terminal.added[0][0], "Lotes Operacionais")
         uploaded = terminal.added[0][1][0]
-        self.assertEqual(uploaded["Número NF"], "001330088")
+        self.assertEqual(uploaded["NFAtual"], "1330088")
         self.assertEqual(uploaded["Lote"], "0000006932")
-        self.assertEqual(uploaded["Material"], "000000000000107338")
-        self.assertEqual(uploaded["Status Nf"], "RECEBIDA")
-        self.assertEqual(terminal.edited[0][0], "Transportes")
-        transport_update = terminal.edited[0][1][0]
+        self.assertEqual(uploaded["Material"], "107338")
+        self.assertEqual(uploaded["StatusFiscal"], "RECEBIDA")
+        self.assertEqual(terminal.added[1][0], "Notas Fiscais do Lote")
+        link = terminal.added[1][1][0]
+        self.assertEqual(link["LoteNotaFiscalId"], "0000006932|1330088")
+        self.assertEqual(link["NotaFiscalId"], "NFE-1")
+        self.assertEqual(link["LoteId"], "0000006932")
+        self.assertNotIn("NF", link)
+        self.assertNotIn("Material", link)
+        # Transportes edit vem depois dos lotes/vinculos (+ possivel EhAtual)
+        transport_edits = [item for item in terminal.edited if item[0] == "Transportes"]
+        self.assertTrue(transport_edits)
+        transport_update = transport_edits[0][1][0]
         self.assertEqual(transport_update["MotoristaId"], "123")
+        self.assertEqual(transport_update["MotoristaAtualId"], "123")
         self.assertEqual(transport_update["VeiculoCavaloId"], "CAV1234")
+        self.assertEqual(transport_update["VeiculoCavaloAtualId"], "CAV1234")
         self.assertEqual(transport_update["VeiculoCarreta1Id"], "TOR0006")
         self.assertEqual(transport_update["VeiculoCarreta2Id"], "TR20000")
+        added_tables = [item[0] for item in terminal.added]
+        self.assertIn("TransporteMotoristas", added_tables)
+        self.assertIn("TransporteVeiculos", added_tables)
+        motorista_hist = next(item[1][0] for item in terminal.added if item[0] == "TransporteMotoristas")
+        self.assertEqual(motorista_hist["MotoristaId"], "123")
+        self.assertEqual(motorista_hist["NomeMotorista"], "Joao")
+        vehicle_hist = next(item[1] for item in terminal.added if item[0] == "TransporteVeiculos")
+        positions = {row["Posicao"] for row in vehicle_hist}
+        self.assertIn("Cavalo", positions)
+        self.assertIn("Carreta 1", positions)
 
     def test_second_invoice_does_not_repeat_vehicle_assignment(self):
         bus = EventBus()
@@ -189,7 +210,8 @@ class SapTerminalEventServiceTests(unittest.TestCase):
         )
 
         self.assertEqual(api.submitted[0].operation, "C")
-        self.assertEqual(terminal.edited, [])
+        transport_edits = [item for item in terminal.edited if item[0] == "Transportes"]
+        self.assertEqual(transport_edits, [])
 
     def test_consult_uses_transport_number_not_internal_transport_id(self):
         bus = EventBus()
@@ -250,7 +272,8 @@ class SapTerminalEventServiceTests(unittest.TestCase):
 
         self.assertEqual(api.submitted[0].transport, "6102252118")
         uploaded = terminal.added[0][1][0]
-        self.assertEqual(uploaded["Transporte"], "6102252118")
+        self.assertEqual(uploaded["NumeroTransporteSap"], "6102252118")
+        self.assertNotIn("Transportes", uploaded)
 
     def test_consult_many_submits_all_invoices_in_one_sap_call(self):
         api = FakeSapClient(
@@ -301,7 +324,7 @@ class SapTerminalEventServiceTests(unittest.TestCase):
         self.assertEqual([item.invoice_number for item in api.calls[0]], ["1000001", "1000002"])
         self.assertTrue(all(item.transport == "12918579" for item in api.calls[0]))
 
-    def test_consult_updates_existing_lot_by_stable_row_id(self):
+    def test_consult_updates_existing_lot_by_lote_key(self):
         response = SapTerminalResponseRow(
             status="OK",
             error="",
@@ -314,8 +337,25 @@ class SapTerminalEventServiceTests(unittest.TestCase):
                 "Quantidade": "2.000",
             },
         )
-        row_id = SapTerminalEventService._consult_row_to_lot(response.data, {})["Row Id"]
-        terminal = FakeTerminalService(existing=[{"Row Id": row_id, "_RowNumber": 7, "Quantidade": "1.000"}])
+        terminal = FakeTerminalService(
+            rows_by_table={
+                "Lotes Operacionais": [
+                    {
+                        "Lote": "0000006932",
+                        "LoteId": "0000006932",
+                        "_RowNumber": 7,
+                        "PesoAtual": "1.000",
+                    }
+                ],
+                "Notas Fiscais do Lote": [
+                    {
+                        "LoteNotaFiscalId": "0000006932|1330088",
+                        "LoteId": "0000006932",
+                        "NotaFiscalId": "1330088",
+                    }
+                ],
+            }
+        )
         service = SapTerminalEventService(
             {"sap_terminal_api": {"enabled": True}},
             event_bus=EventBus(),
@@ -325,10 +365,15 @@ class SapTerminalEventServiceTests(unittest.TestCase):
 
         service.upload_consulted_lots([response])
 
-        self.assertEqual(terminal.added, [])
-        self.assertEqual(terminal.edited[0][0], "Base de Lotes")
-        self.assertEqual(terminal.edited[0][1][0]["_RowNumber"], 7)
-        self.assertEqual(terminal.edited[0][1][0]["Quantidade"], "2.000")
+        lot_edits = [item for item in terminal.edited if item[0] == "Lotes Operacionais"]
+        lot_adds = [item for item in terminal.added if item[0] == "Lotes Operacionais"]
+        self.assertEqual(lot_adds, [])
+        self.assertTrue(lot_edits)
+        self.assertEqual(lot_edits[0][1][0]["_RowNumber"], 7)
+        self.assertEqual(lot_edits[0][1][0]["PesoAtual"], "2.000")
+        link_tables = {item[0] for item in terminal.added + terminal.edited}
+        self.assertIn("Notas Fiscais do Lote", link_tables)
+        self.assertIn("Transportes do Lote", link_tables)
 
     def test_resolves_homologation_endpoint_from_environment(self):
         url = SapTerminalEventService._settings_url(

@@ -1,4 +1,4 @@
-import hashlib
+﻿import hashlib
 import unittest
 
 from app.services.auth_service import AuthService
@@ -51,14 +51,14 @@ class AuthServiceTests(unittest.TestCase):
                 {
                     "Nome": "Guilherme Costa Soares",
                     "Usuário": "Guilherme Costa Soares",
-                    "Senha": "sigot123",
+                    "Senha": "expedire123",
                     "Função": "Coordenador de Logística",
                     "Email": "guilherme@example.com",
                 }
             ],
         )
 
-        user = service.authenticate("guilherme", "sigot123")
+        user = service.authenticate("guilherme", "expedire123")
 
         self.assertIsNotNone(user)
         self.assertEqual("Guilherme", user["username"])

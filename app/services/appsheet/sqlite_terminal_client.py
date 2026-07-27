@@ -26,11 +26,15 @@ class SQLiteTerminalClient:
         selector: str | None = None,
         keys: list[dict[str, Any]] | None = None,
     ) -> list[dict[str, Any]]:
+        limit = parse_limit_from_selector(selector, default=0) if selector else 0
         if keys:
             rows = self.cache.find_rows_by_keys(table_name, keys)
+        elif limit:
+            rows = self.cache.list_rows(table_name, limit=limit)
+            return self._select_newest(rows, limit)
         else:
-            rows = self.cache.list_rows(table_name, limit=None)
-        limit = parse_limit_from_selector(selector, default=0) if selector else 0
+            # Sem chave/selector: nao materializa a tabela inteira.
+            rows = self.cache.list_rows(table_name, limit=500)
         if limit:
             rows = self._select_newest(rows, limit)
         return rows

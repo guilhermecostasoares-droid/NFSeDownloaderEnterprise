@@ -1,9 +1,10 @@
-﻿"""ImportaÃ§Ã£o de entradas de NF cliente vinculadas a descargas."""
+﻿"""Importação de entradas de NF cliente vinculadas a descargas."""
 
 
 
 from __future__ import annotations
 
+import unicodedata
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -200,7 +201,7 @@ class ManagementEntradaImportService:
 
             raise ValueError(
 
-                "Informe o intervalo de data de descarga (inÃ­cio e fim)."
+                "Informe o intervalo de data de descarga (início e fim)."
 
             )
 
@@ -208,7 +209,7 @@ class ManagementEntradaImportService:
 
             raise ValueError(
 
-                "A data de inÃ­cio nÃ£o pode ser posterior Ã  data de fim."
+                "A data de início não pode ser posterior à data de fim."
 
             )
 
@@ -344,7 +345,7 @@ class ManagementEntradaImportService:
 
         if dataframe.empty:
 
-            raise ValueError("A planilha de descargas estÃ¡ vazia.")
+            raise ValueError("A planilha de descargas está vazia.")
 
 
 
@@ -484,7 +485,7 @@ class ManagementEntradaImportService:
 
         if dataframe.empty:
 
-            raise ValueError("A planilha de entradas estÃ¡ vazia.")
+            raise ValueError("A planilha de entradas está vazia.")
 
 
 
@@ -791,15 +792,13 @@ class ManagementEntradaImportService:
 
         text = str(value or "").strip().lower()
 
-        replacements = str.maketrans(
-
-            "Ã¡Ã Ã¢Ã£Ã©ÃªÃ­Ã³Ã´ÃµÃºÃ§ÃÃ€Ã‚ÃƒÃ‰ÃŠÃÃ“Ã”Ã•ÃšÃ‡",
-
-            "aaaaeeioooucAAAAEEIOOOUC",
-
+        without_accents = "".join(
+            char
+            for char in unicodedata.normalize("NFKD", text)
+            if not unicodedata.combining(char)
         )
 
-        return " ".join(text.translate(replacements).split())
+        return " ".join(without_accents.split())
 
 
 

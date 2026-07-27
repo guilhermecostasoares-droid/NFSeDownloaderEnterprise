@@ -39,6 +39,8 @@ class TransportInvoiceXmlServiceTests(unittest.TestCase):
         self.assertEqual(values["ValorTotal"], "21")
         self.assertEqual(values["PesoBruto"], 10.0)
         self.assertEqual(values["XMLStatus"], "Importado")
+        self.assertEqual(values["NotaFiscalId"], KEY)
+        self.assertEqual(values["ChaveAcesso"], KEY)
         self.assertIn("MAT1", values["ItensJSON"])
 
     def test_creates_pending_note_when_xml_is_not_available(self):
@@ -46,6 +48,20 @@ class TransportInvoiceXmlServiceTests(unittest.TestCase):
         values = service.import_by_access_key({"TransporteId": "TRN-2"}, KEY)
         self.assertEqual(values["XMLStatus"], "Pendente")
         self.assertEqual(values["Numero"], "123")
+        self.assertEqual(values["NotaFiscalId"], KEY)
+
+    def test_ignores_unavailable_xml_notes_table(self):
+        def unavailable(_table):
+            raise RuntimeError(
+                "Tabela 'XML Notas Fiscais' nao aceita sincronizacao remota legado."
+            )
+
+        service = TransportInvoiceXmlService({}, row_provider=unavailable)
+        values = service.import_by_access_key({"TransporteId": "TRN-3"}, KEY)
+
+        self.assertEqual(values["XMLStatus"], "Pendente")
+        self.assertEqual(values["ChaveAcesso"], KEY)
+        self.assertEqual(values["NotaFiscalId"], KEY)
 
 
 if __name__ == "__main__":

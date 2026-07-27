@@ -48,7 +48,7 @@ class EquipmentPage(QWidget):
         title_block = QVBoxLayout()
         title = QLabel("Governanca de Equipamentos")
         title.setStyleSheet("font-size: 22px; font-weight: 700; color: #1a2332;")
-        subtitle = QLabel("Cadastro e acompanhamento dos equipamentos operacionais do SIGOT.")
+        subtitle = QLabel("Cadastro e acompanhamento dos equipamentos operacionais do Expedire.")
         subtitle.setStyleSheet("color: #5c6778; font-size: 13px;")
         subtitle.setWordWrap(True)
         title_block.addWidget(title)

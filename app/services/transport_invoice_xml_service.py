@@ -40,6 +40,8 @@ class TransportInvoiceXmlService:
             if parsed_key and parsed_key != key:
                 raise TransportInvoiceXmlError("O XML localizado pertence a outra chave de NF-e.")
             values.update({
+                "NotaFiscalId": key,
+                "ChaveAcesso": key,
                 "TransporteId": transport_id,
                 "XMLArquivo": source,
                 "XMLHash": hashlib.sha256(content).hexdigest(),
@@ -50,6 +52,7 @@ class TransportInvoiceXmlService:
             return values
 
         return {
+            "NotaFiscalId": key,
             "TransporteId": transport_id,
             "ChaveAcesso": key,
             "Numero": str(int(key[25:34])),
@@ -66,7 +69,11 @@ class TransportInvoiceXmlService:
             if str(transport.get(column) or "").strip()
         }
         candidate_names = []
-        for row in self.row_provider("XML Notas Fiscais") or []:
+        try:
+            xml_rows = self.row_provider("XML Notas Fiscais") or []
+        except Exception:
+            xml_rows = []
+        for row in xml_rows:
             row_transport = str(row.get("Transporte") or "").strip().casefold()
             row_key = "".join(char for char in str(row.get("ChaveAcesso") or "") if char.isdigit())
             if row_key == key or (row_transport and row_transport in transport_keys):

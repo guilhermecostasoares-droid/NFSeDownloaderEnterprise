@@ -1,6 +1,7 @@
 import unittest
 from datetime import date
 
+from app.services.appsheet.formula_engine import FormulaEngine
 from app.services.appsheet.terminal_service import TerminalService
 from app.services.appsheet.virtual_columns import (
     compute_color,
@@ -11,6 +12,7 @@ from app.services.appsheet.virtual_columns import (
     enrich_descarga_row,
     enrich_programacao_row,
 )
+
 
 class VirtualColumnsTests(unittest.TestCase):
     def test_nome_cliente_formula(self):
@@ -104,6 +106,46 @@ class VirtualColumnsTests(unittest.TestCase):
         self.assertEqual(row["Data/Hora"], "03/07/2026 07:00:00")
         self.assertIn("MARIA", row["Nome Motorista"])
         self.assertEqual(row["CNH Motorista"], "999")
+
+    def test_prioridade_material_autofills_description_and_stock(self):
+        data = {
+            "Produtos": [
+                {"Material": "MAT-1", "Descrição": "Barra trefilada"},
+            ],
+            "Programações": [
+                {"Chave": "PRG-1", "Cliente": "CLI-A"},
+            ],
+            "Estoque Atual": [
+                {
+                    "Material": "MAT-1",
+                    "Nome Cliente": "CLI-A",
+                    "Peso Atual": "10",
+                    "Status Operacional": "Disponível",
+                },
+                {
+                    "Material": "MAT-1",
+                    "Nome Cliente": "CLI-A",
+                    "Peso Atual": "5",
+                    "Status Operacional": "Disponível",
+                },
+                {
+                    "Material": "MAT-1",
+                    "Nome Cliente": "CLI-B",
+                    "Peso Atual": "99",
+                    "Status Operacional": "Disponível",
+                },
+            ],
+        }
+        engine = FormulaEngine(lambda table: data.get(table, []))
+
+        row = engine.apply(
+            "Prioridades Materiais",
+            {"Programação": "PRG-1", "Material": "MAT-1"},
+            changed_column="Material",
+        )
+
+        self.assertEqual(row["Info1"], "Barra trefilada")
+        self.assertEqual(row["Quantidade em estoque"], "15")
 
 
 class SyncNewestRowsTests(unittest.TestCase):

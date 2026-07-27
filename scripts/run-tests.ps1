@@ -1,5 +1,6 @@
 param(
-    [switch]$InstallPlaywright
+    [switch]$InstallPlaywright,
+    [switch]$All
 )
 
 $ErrorActionPreference = "Stop"
@@ -12,4 +13,8 @@ if ($InstallPlaywright) {
     python -m playwright install chromium
 }
 
-python -m unittest discover -s tests -v
+if ($All) {
+    python -m pytest tests -v
+} else {
+    python -m pytest tests -m "not slow" -v
+}

@@ -1,4 +1,4 @@
-"""Dashboard AppSheet: Carregamento / Descarga Selecionado."""
+﻿"""Dashboard do Terminal: transporte selecionado."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from app.services.appsheet.appsheet_manifest import TableDefinition, get_manifest
 from app.services.appsheet.column_display import format_table_matrix
+from app.services.appsheet.data_policy import is_active_terminal_table
 from app.services.appsheet.table_views import (
     TableReference,
     display_columns_for,
@@ -27,43 +28,61 @@ from app.services.appsheet.table_views import (
     references_for,
 )
 from app.ui.components.data_table import DataTable
+from app.ui.workers.appsheet_worker import AppSheetWorker
 from app.ui.pages.appsheet_image_widgets import build_image_value_widget, is_image_column
-
-# Painéis principais (label, tabela, row, col, rowspan, colspan)
-# Descarga espelha AppSheet: NFs em cima; Lotes (Entrada) + Romaneio (Base de Lotes) embaixo.
-SELECTED_LAYOUT: dict[str, tuple[tuple[str, str, int, int, int, int], ...]] = {
-    "Agendamentos": (
-        ("Notas Fiscais", "Entradas", 0, 0, 1, 2),
-        ("Lotes", "Entrada de lotes", 1, 0, 1, 1),
-        ("Coleta", "Coleta Saída", 1, 1, 1, 1),
-        ("CheckList Carregamento", "CheckList Carregamento", 2, 0, 1, 1),
-        ("Registros Fotográficos", "Registros Fotográficos Carregamentos", 2, 1, 1, 1),
-    ),
-    "Descarga": (
-        ("Notas Fiscais", "Entradas", 0, 0, 1, 2),
-        ("Lotes", "Entrada de lotes", 1, 0, 1, 1),
-        ("Romaneio", "Base de Lotes", 1, 1, 1, 1),
-        ("CheckList", "CheckList descarga", 2, 0, 1, 1),
-        ("XML Notas Fiscais", "XML Notas Fiscais", 2, 1, 1, 1),
-    ),
-}
 
 TRANSPORTES_LAYOUT = {
     "descarga": (
-        ("Notas fiscais", "Notas Fiscais Transporte", 0, 0, 1, 2),
-        ("Lotes SAP", "Base de Lotes", 1, 0, 1, 1),
-        ("Lotes coletados", "Coletas", 1, 1, 1, 1),
-        ("Registros fotográficos", "Fotos Transporte", 2, 0, 1, 2),
+        ("Agendamentos", "Agendamentos", 0, 0, 1, 2),
+        ("Lotes do transporte", "Lotes Operacionais", 1, 0, 1, 2),
+        ("Notas fiscais", "Notas Fiscais Transporte", 2, 0, 1, 2),
+        ("Motoristas", "TransporteMotoristas", 3, 0, 1, 1),
+        ("Veiculos", "TransporteVeiculos", 3, 1, 1, 1),
+        ("Eventos do lote", "Eventos do Lote", 4, 0, 1, 1),
+        ("Registros fotograficos", "Fotos Transporte", 4, 1, 1, 1),
     ),
     "carregamento": (
-        ("Notas fiscais", "Notas Fiscais Transporte", 0, 0, 1, 2),
-        ("Lotes definidos", "Base de Lotes", 1, 0, 1, 1),
-        ("Lotes coletados", "Coletas", 1, 1, 1, 1),
-        ("Registros fotográficos", "Fotos Transporte", 2, 0, 1, 2),
+        ("Agendamentos", "Agendamentos", 0, 0, 1, 2),
+        ("Lotes do transporte", "Lotes Operacionais", 1, 0, 1, 2),
+        ("Notas fiscais", "Notas Fiscais Transporte", 2, 0, 1, 2),
+        ("Motoristas", "TransporteMotoristas", 3, 0, 1, 1),
+        ("Veiculos", "TransporteVeiculos", 3, 1, 1, 1),
+        ("Eventos do lote", "Eventos do Lote", 4, 0, 1, 1),
+        ("Registros fotograficos", "Fotos Transporte", 4, 1, 1, 1),
     ),
 }
 
 PANEL_COLUMNS: dict[str, tuple[str, ...]] = {
+    "Agendamentos": (
+        "TipoOperacao",
+        "Status",
+        "DataAgendada",
+        "InicioPrevisto",
+        "FimPrevisto",
+        "HoraChegada",
+        "InicioOperacao",
+        "FimOperacao",
+        "Liberacao",
+    ),
+    "TransporteMotoristas": (
+        "MotoristaId",
+        "NomeMotorista",
+        "DocumentoMotorista",
+        "CNHMotorista",
+        "TipoVinculo",
+        "InicioVigencia",
+        "FimVigencia",
+        "Status",
+    ),
+    "TransporteVeiculos": (
+        "Posicao",
+        "VeiculoId",
+        "Placa",
+        "TipoVeiculo",
+        "InicioVigencia",
+        "FimVigencia",
+        "Status",
+    ),
     "Notas Fiscais Transporte": (
         "Numero",
         "Serie",
@@ -75,71 +94,46 @@ PANEL_COLUMNS: dict[str, tuple[str, ...]] = {
         "Volumes",
         "Status",
     ),
-    "Coletas": (
-        "TipoEvento",
+    "Transportes do Lote": (
         "Lote",
-        "Peso",
-        "DataHora",
-        "EnderecoOrigem",
-        "EnderecoDestino",
-        "OperadorId",
-        "Status",
-    ),
-    "Entradas": (
-        "NF",
-        "Data Recepção",
-        "Nome Cliente",
-        "Status NF",
-        "Peso Nf-e",
-        "Peso Lotes Coletados",
-        "Volumes",
-        "Código",
-    ),
-    "Entrada de lotes": (
-        "Lotes",
-        "Localizacao",
-        "NF",
-        "Produto",
         "Material",
-        "PesoLote",
-        "Status",
-        "Situacao",
-    ),
-    "Base de Lotes": (
-        "Lote",
-        "Data NF",
-        "Número NF",
-        "Material",
-        "Desc.Material",
-        "Peso Corrigido",
-        "Transporte",
-        "Placa Veículo",
-        "Tipo NF",
-        "Bloqueado",
+        "DescricaoMaterial",
         "Cliente",
+        "NomeCliente",
+        "NFAtual",
+        "NotaFiscal",
+        "PesoAtual",
+        "Peso",
+        "LocalizacaoAtual",
+        "Localizacao",
+        "StatusOperacional",
+        "StatusFiscal",
+        "TipoOperacao",
+        "TipoVinculo",
+        "NumeroTransporteSap",
+        "NumeroTransporte",
+        "DataVinculo",
     ),
-    "Coleta Saída": (
-        "Lotes",
-        "PesoLote",
-        "Leitura",
-        "TipoEvento",
-        "Status",
-    ),
-    "CheckList Carregamento": (
-        "Status",
-        "Operador",
-        "Data",
-    ),
-    "CheckList descarga": (
-        "Status",
-        "Operador",
-        "Data",
-    ),
-    "Registros Fotográficos Carregamentos": (
-        "Imagem",
-        "Foto",
-        "Tipo",
-        "Data",
+    "Lotes Operacionais": (
+        "Lote",
+        "Material",
+        "DescricaoMaterial",
+        "Cliente",
+        "NomeCliente",
+        "NFAtual",
+        "NotaFiscal",
+        "PesoAtual",
+        "Peso",
+        "LocalizacaoAtual",
+        "Localizacao",
+        "StatusOperacional",
+        "StatusFiscal",
+        "TemEntrada",
+        "MaterialEmTransito",
+        "NumeroTransporteSap",
+        "TipoOperacao",
+        "TipoVinculo",
+        "DataVinculo",
     ),
     "Fotos Transporte": (
         "Imagem",
@@ -155,7 +149,50 @@ PANEL_COLUMNS: dict[str, tuple[str, ...]] = {
         "Arquivo",
         "Row Id",
     ),
+    "Eventos do Lote": (
+        "Lote",
+        "Tipo Evento",
+        "Transporte",
+        "Peso",
+        "Localizacao",
+        "CodigoEtiqueta",
+        "Origem",
+        "Status",
+    ),
 }
+
+# Tipos aceitos no painel "Eventos do lote" desta tela (somente saidas).
+_SAIDA_EVENT_TIPOS = frozenset({"saida", "expedicao", "expedicaofiscal"})
+
+
+def _normalize_event_tipo(value) -> str:
+    text = str(value or "").strip().casefold()
+    for source, target in (
+        ("ç", "c"),
+        ("ã", "a"),
+        ("á", "a"),
+        ("â", "a"),
+        ("é", "e"),
+        ("í", "i"),
+        ("ó", "o"),
+        ("ú", "u"),
+    ):
+        text = text.replace(source, target)
+    return "".join(text.split())
+
+
+def is_saida_lot_event(row: dict) -> bool:
+    """True quando o evento representa saida/expedicao do lote."""
+    tipo = _normalize_event_tipo(row.get("Tipo Evento") or row.get("TipoEvento"))
+    status = str(row.get("Status") or "").strip().casefold()
+    return tipo in _SAIDA_EVENT_TIPOS or status == "expedido"
+
+
+def filter_related_panel_rows(target_table: str, rows: list[dict]) -> list[dict]:
+    """Ajusta linhas relacionadas para o contexto desta tela."""
+    if target_table != "Eventos do Lote":
+        return list(rows)
+    return [row for row in rows if is_saida_lot_event(row)]
 
 
 class TerminalTransportSelectedDialog(QDialog):
@@ -165,14 +202,16 @@ class TerminalTransportSelectedDialog(QDialog):
     open_details_requested = Signal()
     row_activated = Signal(str, dict)  # target_table, row
     add_invoice_requested = Signal()
-    refresh_requested = Signal()
+    refresh_requested = Signal(str)
     sap_action_requested = Signal(str)
     delete_transport_requested = Signal()
     add_photo_requested = Signal()
     delete_photo_requested = Signal(dict)
     export_checklist_pdf_requested = Signal()
-    refresh_invoice_requested = Signal(str, dict)
+    refresh_invoice_requested = Signal(str, dict, str)
     refresh_lot_requested = Signal(str, dict)
+    schedule_stage_requested = Signal(dict, str)
+    import_sap_lotes_requested = Signal()
 
     def __init__(
         self,
@@ -187,6 +226,8 @@ class TerminalTransportSelectedDialog(QDialog):
         self.record = dict(record)
         self.related_loader = related_loader
         self._panel_rows: dict[str, list[dict]] = {}
+        self._defer_related_fetch = False
+        self._related_worker = None
         self._settings = QSettings("ExpedireEnterprise", "TerminalTransportSelectedDialog")
         operation = str(record.get("TipoOperacao") or "").strip().casefold()
         title = (
@@ -199,15 +240,22 @@ class TerminalTransportSelectedDialog(QDialog):
         self.setWindowTitle(title)
         self.resize(1280, 860)
         self.setObjectName("TransportSelectedDialog")
+        self._defer_related_fetch = True
         self._build_ui()
+        self._defer_related_fetch = False
+        self._start_related_async()
 
     def _layout_defs(self) -> tuple[tuple[str, str, int, int, int, int], ...]:
         if self.table.name == "Transportes":
             operation = str(self.record.get("TipoOperacao") or "").strip().casefold()
-            return TRANSPORTES_LAYOUT.get(operation, TRANSPORTES_LAYOUT["descarga"])
+            return tuple(
+                item
+                for item in TRANSPORTES_LAYOUT.get(operation, TRANSPORTES_LAYOUT["descarga"])
+                if is_active_terminal_table(item[1])
+            )
         configured = SELECTED_LAYOUT.get(self.table.name)
         if configured:
-            return configured
+            return tuple(item for item in configured if is_active_terminal_table(item[1]))
         refs = [ref for ref in references_for(self.table.name) if ref.reverse][:4]
         result = []
         for index, ref in enumerate(refs):
@@ -249,10 +297,11 @@ class TerminalTransportSelectedDialog(QDialog):
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
 
-    def refresh_data(self, record: dict | None = None):
+    def refresh_data(self, record: dict | None = None, *, keep_related: bool = False):
         if record:
             self.record = dict(record)
-        self._panel_rows.clear()
+        if not keep_related:
+            self._panel_rows.clear()
         layout = self.layout()
         if layout is None:
             self._build_ui()
@@ -263,6 +312,8 @@ class TerminalTransportSelectedDialog(QDialog):
             if widget is not None:
                 widget.deleteLater()
         self._build_ui(layout)
+        if not keep_related and not self._panel_rows:
+            self._start_related_async()
 
     def _build_header(self) -> QWidget:
         host = QFrame()
@@ -286,10 +337,15 @@ class TerminalTransportSelectedDialog(QDialog):
         for column, prefix in (
             ("TipoOperacao", ""),
             ("DataPrevista", "Data: "),
+            ("Nome Motorista", "Motorista: "),
             ("MotoristaId", "Motorista: "),
+            ("MotoristaAtualId", "Motorista: "),
+            ("VeiculoCavaloAtualId", "Cavalo: "),
+            ("VeiculoCavaloId", "Cavalo: "),
+            ("VeiculoCarreta1AtualId", "Carreta: "),
+            ("VeiculoCarreta1Id", "Carreta: "),
             ("Status", ""),
             ("Status do transporte", ""),
-            ("Nome Motorista", "Motorista: "),
             ("Transportadora", ""),
             ("Clientes", "Cliente: "),
             ("Cliente", "Cliente: "),
@@ -302,7 +358,9 @@ class TerminalTransportSelectedDialog(QDialog):
             value = str(
                 self.record.get(f"__display__{column}", self.record.get(column)) or ""
             ).strip()
-            if value and value not in bits:
+            if value and value not in bits and not any(
+                bit.endswith(f": {value}") or bit == value for bit in bits
+            ):
                 bits.append(f"{prefix}{value}" if prefix else value)
         subtitle = QLabel(" · ".join(bits[:6]) if bits else self.table.name)
         subtitle.setObjectName("TransportSelectedSubtitle")
@@ -328,8 +386,15 @@ class TerminalTransportSelectedDialog(QDialog):
         layout.addWidget(edit)
 
         refresh = QPushButton("Atualizar transporte")
-        refresh.setToolTip("Atualiza somente notas, lotes, coletas e fotos deste transporte")
-        refresh.clicked.connect(self.refresh_requested.emit)
+        refresh.setToolTip("Escolha a origem da atualizacao deste transporte")
+        refresh_menu = QMenu(refresh)
+        refresh_sap = refresh_menu.addAction("Pelo SAP")
+        refresh_xml = refresh_menu.addAction("Pelo XML")
+        refresh_both = refresh_menu.addAction("SAP e XML")
+        refresh_sap.triggered.connect(lambda _checked=False: self.refresh_requested.emit("sap"))
+        refresh_xml.triggered.connect(lambda _checked=False: self.refresh_requested.emit("xml"))
+        refresh_both.triggered.connect(lambda _checked=False: self.refresh_requested.emit("both"))
+        refresh.setMenu(refresh_menu)
         layout.addWidget(refresh)
 
         export_pdf = QPushButton("Exportar checklist PDF")
@@ -360,6 +425,14 @@ class TerminalTransportSelectedDialog(QDialog):
             invoice.clicked.connect(self.add_invoice_requested.emit)
             layout.addWidget(invoice)
 
+            import_sap = QPushButton("Importar lotes SAP")
+            import_sap.setToolTip(
+                "Importa planilha Registros (exportacao SAPUI5) para Lotes Operacionais "
+                "e vincula Transportes do Lote pelo numero de transporte"
+            )
+            import_sap.clicked.connect(self.import_sap_lotes_requested.emit)
+            layout.addWidget(import_sap)
+
         for label, target, *_rest in self._layout_defs():
             count = len(self._load_related(target))
             chip = QLabel(f"{label}: {count}")
@@ -387,7 +460,10 @@ class TerminalTransportSelectedDialog(QDialog):
 
         rows = self._load_related(target_table)
         title_row = QHBoxLayout()
-        title = QLabel(f"{label} ({len(rows)})")
+        if target_table not in self._panel_rows and self._defer_related_fetch:
+            title = QLabel(f"{label} (carregando…)")
+        else:
+            title = QLabel(f"{label} ({len(rows)})")
         title.setStyleSheet("font-weight: 700; font-size: 13px;")
         title_row.addWidget(title)
         title_row.addStretch()
@@ -424,9 +500,17 @@ class TerminalTransportSelectedDialog(QDialog):
             backgrounds = [list(row) + [None] for row in backgrounds]
         record_ids = [
             row.get("FotoId")
+            or row.get("NotaFiscalId")
+            or row.get("AgendamentoId")
+            or row.get("TransporteMotoristaId")
+            or row.get("TransporteVeiculoId")
+            or row.get("ColetaId")
+            or row.get("ChecklistId")
             or row.get("_Id")
             or row.get("Row Id")
+            or row.get("Row ID")
             or row.get("Chave")
+            or row.get("Key")
             or row.get("Lotes")
             or row.get("Lote")
             for row in rows
@@ -464,22 +548,45 @@ class TerminalTransportSelectedDialog(QDialog):
                 lambda _checked=False, data=rows, tbl=table: self._emit_delete_photo(data, tbl)
             )
             layout.addWidget(delete_photo)
+        if target_table == "Agendamentos" and rows:
+            stage_actions = QHBoxLayout()
+            for label, stage in _SCHEDULE_STAGE_ACTIONS:
+                button = QPushButton(label)
+                button.clicked.connect(
+                    lambda _checked=False, data=rows, tbl=table, name=stage: (
+                        self._emit_schedule_stage(data, tbl, name)
+                    )
+                )
+                stage_actions.addWidget(button)
+            stage_actions.addStretch()
+            layout.addLayout(stage_actions)
 
         if not rows:
-            empty = QLabel(
-                f"Nenhum registro em “{target_table}” no cache local.\n"
-                "Use Atualizar transporte para consultar somente este agendamento."
-            )
-            empty.setStyleSheet("color:#b45309;")
+            if target_table not in self._panel_rows:
+                empty = QLabel("Carregando registros vinculados…")
+                empty.setStyleSheet("color:#5c6778;")
+            elif target_table in {"TransporteMotoristas", "TransporteVeiculos"}:
+                empty = QLabel(
+                    "Nenhum motorista/veiculo vinculado a este transporte.\n"
+                    "Na descarga, o Expedire preenche automaticamente a partir de "
+                    "Motoristas[Carreta Atual] quando a placa da carreta e encontrada."
+                )
+                empty.setStyleSheet("color:#5c6778;")
+            else:
+                empty = QLabel(
+                    f'Nenhum registro em "{target_table}" no cache local.\n'
+                    "Use Atualizar transporte para consultar somente este agendamento."
+                )
+                empty.setStyleSheet("color:#b45309;")
             empty.setWordWrap(True)
             layout.addWidget(empty)
         return frame
 
     @staticmethod
     def _action_column_for(target_table: str) -> str:
-        if target_table in {"Notas Fiscais Transporte", "Entradas"}:
+        if target_table == "Notas Fiscais Transporte":
             return "Atualizar NF"
-        if target_table in {"Base de Lotes", "Entrada de lotes"}:
+        if target_table in {"Base de Lotes", "Transportes do Lote", "Lotes Operacionais"}:
             return "Atualizar lote"
         return ""
 
@@ -493,13 +600,28 @@ class TerminalTransportSelectedDialog(QDialog):
         for row_index, row in enumerate(rows):
             button = QPushButton("Atualizar")
             button.setObjectName("SecondaryButton")
-            if target_table in {"Notas Fiscais Transporte", "Entradas"}:
-                button.setToolTip("Atualiza esta NF pelo SAP e, quando houver chave, pelo XML.")
-                button.clicked.connect(
+            if target_table == "Notas Fiscais Transporte":
+                button.setToolTip("Escolha se esta NF sera atualizada pelo SAP ou pelo XML.")
+                menu = QMenu(button)
+                sap_action = menu.addAction("Pelo SAP")
+                xml_action = menu.addAction("Pelo XML")
+                both_action = menu.addAction("SAP e XML")
+                sap_action.triggered.connect(
                     lambda _checked=False, t=target_table, data=dict(row): (
-                        self.refresh_invoice_requested.emit(t, data)
+                        self.refresh_invoice_requested.emit(t, data, "sap")
                     )
                 )
+                xml_action.triggered.connect(
+                    lambda _checked=False, t=target_table, data=dict(row): (
+                        self.refresh_invoice_requested.emit(t, data, "xml")
+                    )
+                )
+                both_action.triggered.connect(
+                    lambda _checked=False, t=target_table, data=dict(row): (
+                        self.refresh_invoice_requested.emit(t, data, "both")
+                    )
+                )
+                button.setMenu(menu)
             else:
                 button.setToolTip("Atualiza este lote consultando somente este lote no SAP.")
                 button.clicked.connect(
@@ -581,6 +703,8 @@ class TerminalTransportSelectedDialog(QDialog):
     def _load_related(self, target_table: str) -> list[dict]:
         if target_table in self._panel_rows:
             return self._panel_rows[target_table]
+        if self._defer_related_fetch:
+            return []
         reference = self._reference_for(target_table)
         if reference is None or not callable(self.related_loader):
             self._panel_rows[target_table] = []
@@ -589,8 +713,56 @@ class TerminalTransportSelectedDialog(QDialog):
             rows = list(self.related_loader(reference, self.record) or [])
         except Exception:
             rows = []
+        rows = filter_related_panel_rows(target_table, rows)
         self._panel_rows[target_table] = rows
         return rows
+
+    def _start_related_async(self):
+        if self._related_worker is not None and self._related_worker.isRunning():
+            return
+        targets = [target_table for _label, target_table, *_rest in self._layout_defs()]
+        if not targets or not callable(self.related_loader):
+            return
+        record = dict(self.record)
+
+        def operation():
+            result: dict[str, list[dict]] = {}
+            for target_table in targets:
+                reference = None
+                for item in references_for(self.table.name):
+                    if item.target_table == target_table and item.reverse:
+                        reference = item
+                        break
+                if reference is None:
+                    result[target_table] = []
+                    continue
+                try:
+                    rows = list(self.related_loader(reference, record) or [])
+                except Exception:
+                    rows = []
+                result[target_table] = filter_related_panel_rows(target_table, rows)
+            return result
+
+        self._related_worker = AppSheetWorker(operation, parent=self)
+        self._related_worker.succeeded.connect(self._on_related_async_loaded)
+        self._related_worker.failed.connect(lambda _message: None)
+        self._related_worker.finished_safe.connect(self._on_related_async_finished)
+        self._related_worker.start()
+
+    def _on_related_async_loaded(self, payload):
+        if isinstance(payload, dict):
+            self._panel_rows = {
+                str(key): filter_related_panel_rows(str(key), list(value or []))
+                for key, value in payload.items()
+            }
+        self.refresh_data(keep_related=True)
+
+    def _on_related_async_finished(self):
+        worker = self.sender()
+        if worker is not None:
+            worker.deleteLater()
+        if self._related_worker is worker:
+            self._related_worker = None
 
     def _emit_row(self, target_table: str, rows: list[dict], table: DataTable):
         selected = self._selected_related_row(rows, table)
@@ -604,6 +776,12 @@ class TerminalTransportSelectedDialog(QDialog):
             return
         self.delete_photo_requested.emit(selected)
 
+    def _emit_schedule_stage(self, rows: list[dict], table: DataTable, stage: str):
+        selected = self._selected_related_row(rows, table)
+        if selected is None:
+            return
+        self.schedule_stage_requested.emit(selected, stage)
+
     @staticmethod
     def _selected_related_row(rows: list[dict], table: DataTable) -> dict | None:
         index = table.selected_row()
@@ -613,12 +791,28 @@ class TerminalTransportSelectedDialog(QDialog):
         for row in rows:
             row_id = (
                 row.get("FotoId")
+                or row.get("NotaFiscalId")
+                or row.get("AgendamentoId")
+                or row.get("TransporteMotoristaId")
+                or row.get("TransporteVeiculoId")
+                or row.get("ColetaId")
+                or row.get("ChecklistId")
                 or row.get("_Id")
                 or row.get("Row Id")
+                or row.get("Row ID")
                 or row.get("Chave")
+                or row.get("Key")
                 or row.get("Lotes")
                 or row.get("Lote")
             )
             if str(row_id) == str(selected_id):
                 return row
         return None
+
+
+_SCHEDULE_STAGE_ACTIONS = (
+    ("Chegada", "chegada"),
+    ("Inicio", "inicio"),
+    ("Fim", "fim"),
+    ("Liberacao", "liberacao"),
+)

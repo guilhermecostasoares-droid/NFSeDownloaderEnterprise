@@ -1,11 +1,29 @@
-"""Catálogo de views do AppSheet TSGJML-Terminal (rail de navegação)."""
+﻿"""Catalogo de views operacionais do Expedire."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Literal
 
+from app.services.appsheet.amb_workspace import (
+    AMB_SHELL_SPECS,
+    MATERIAIS_EM_TRANSITO_TABLE,
+)
 from app.services.appsheet.checklists_operacionais import OPERATIONAL_CHECKLIST_SPECS
+from app.services.appsheet.data_policy import (
+    is_active_terminal_table,
+    is_eliminated_terminal_table,
+)
+from app.services.appsheet.equipamentos_indicadores import (
+    ALERTAS_PREVENTIVA_TABLE,
+    EQUIPAMENTOS_INDICADORES_TABLE,
+    PECAS_CRITICAS_ALERTAS_TABLE,
+)
+from app.services.appsheet.inventario_rotativo import INVENTARIO_ROTATIVO_TABLE
+from app.services.appsheet.reconciliacao_sap import (
+    RECONCILIACAO_SAP_TABLE,
+    SAP_FIORI_OPERACOES_TABLE,
+)
 
 ViewKind = Literal[
     "home",
@@ -36,7 +54,7 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
     AppSheetView(
         id="home",
         label="Home",
-        icon="🏠",
+        icon="HOME",
         kind="home",
         sync_tables=("Transportes", "Motoristas"),
     ),
@@ -48,15 +66,14 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
         table="Programações",
         title_column="Nome Cliente",
         display_columns=(
-            "Nome Cliente",
             "Cliente",
-            "Solicitante",
             "Data de Carregamento",
-            "Data de entrega",
-            "Situação",
-            "Color",
+            "Status Execução",
+            "Quantidade Total",
+            "Total Separado",
+            "Total Expedido",
         ),
-        sync_tables=("Programações",),
+        sync_tables=("Programações", "Prioridades Materiais", "Produtos", "Estoque Atual"),
     ),
     AppSheetView(
         id="transportes_unificados",
@@ -66,26 +83,15 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
         table="Transportes",
         display_columns=(
             "TipoOperacao", "NumeroTransporte", "Status", "DataPrevista",
-            "DataAgendamento", "Transportadora", "MotoristaId", "VeiculoCavaloId",
-            "VeiculoCarreta1Id", "Destino", "PesoPrevisto", "Volumes",
+            "DataAgendamento", "Transportadora", "MotoristaId", "MotoristaAtualId",
+            "VeiculoCavaloAtualId", "VeiculoCarreta1AtualId", "Destino",
+            "Cor Etiqueta Marcação", "PesoPrevisto", "Volumes",
         ),
         sync_tables=(
             "Transportes", "Notas Fiscais Transporte", "Base de Lotes",
-            "Entrada de lotes", "Entradas", "Coletas", "Fotos Transporte",
-            "Clientes", "Transportadores", "Users", "Operadores Ativos",
+            "Fotos Transporte", "Clientes", "Transportadores", "Users",
+            "Operadores Ativos",
         ),
-    ),
-    AppSheetView(
-        id="coletas_unificadas",
-        label="Coletas",
-        icon="COL",
-        kind="table",
-        table="Coletas",
-        display_columns=(
-            "TipoEvento", "Lote", "LeituraEtiqueta", "Peso", "TransporteId",
-            "DataHora", "EnderecoOrigem", "EnderecoDestino", "OperadorId", "Status",
-        ),
-        sync_tables=("Coletas",),
     ),
     AppSheetView(
         id="veiculos_unificados",
@@ -114,8 +120,6 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
         sync_tables=(
             "Notas Fiscais Transporte",
             "Transportes",
-            "Entradas",
-            "Entrada de lotes",
             "Base de Lotes",
         ),
     ),
@@ -151,7 +155,7 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
     ),
     AppSheetView(
         id="estoque_atual",
-        label="Estoque Atual",
+        label="Gestão de Estoque",
         icon="EST",
         kind="table",
         table="Estoque Atual",
@@ -161,28 +165,28 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
             "Nome Cliente",
             "Produto",
             "Material",
-            "Tipo Estoque",
+            "Status Fiscal",
             "Peso Atual",
+            "Peso Expedido",
             "Status Operacional",
             "Localizacao Atual",
             "Carregamento",
             "Transporte Entrada",
         ),
         sync_tables=(
-            "Base de Lotes",
-            "Coletas",
-            "Entradas",
+            "Lotes Operacionais",
+            "Eventos do Lote",
             "Clientes",
             "Localização",
             "Estoque Atual",
         ),
     ),
     AppSheetView(
-        id="transportes_sigot",
-        label="Transportes SIGOT",
-        icon="TR",
+        id="transportes_terminal",
+        label="Transportes Terminal",
+        icon="TRT",
         kind="table",
-        table="Transportes SIGOT",
+        table="Transportes Terminal",
         display_columns=(
             "Transporte",
             "Operacoes",
@@ -199,40 +203,10 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
         ),
         sync_tables=(
             "Agendamentos",
-            "Descarga",
-            "Fila",
-            "Base de Lotes",
-            "Entrada de lotes",
-            "Entradas",
-            "Coleta Saída",
-            "Transportes SIGOT",
-        ),
-    ),
-    AppSheetView(
-        id="coleta_saida_enxuta",
-        label="Coleta Saída",
-        icon="OUT",
-        kind="table",
-        table="Coleta Saída Enxuta",
-        display_columns=(
-            "Lote",
-            "NF",
-            "Nome Cliente",
-            "Produto",
-            "Material",
-            "Peso",
-            "Transporte Saida",
-            "Data Expedicao",
-            "Status",
-            "Localizacao Origem",
-        ),
-        sync_tables=(
-            "Coleta Saída",
-            "Entrada de lotes",
-            "Base de Lotes",
-            "Entradas",
-            "Clientes",
-            "Coleta Saída Enxuta",
+            "Lotes Operacionais",
+            "Eventos do Lote",
+            "Transportes",
+            "Transportes Terminal",
         ),
     ),
     AppSheetView(
@@ -270,65 +244,11 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
             "Origem",
             "Transporte",
             "Localizacao",
+            "CodigoEtiqueta",
             "Peso",
             "Observacao",
         ),
-        sync_tables=(
-            "Base de Lotes",
-            "Entrada de lotes",
-            "Coleta Saída",
-            "Rastro Localizações",
-            "Avarias",
-            "Imagens",
-            "Eventos do Lote",
-        ),
-    ),
-    AppSheetView(
-        id="devolucoes_sigot",
-        label="Devolucoes",
-        icon="DEV",
-        kind="table",
-        table="Devolucoes SIGOT",
-        display_columns=(
-            "Lote",
-            "NF",
-            "NFEDevolutiva",
-            "Nome Cliente",
-            "Transporte",
-            "Data",
-            "Status",
-            "Motivo",
-        ),
-        sync_tables=(
-            "Base de Lotes",
-            "Entrada de lotes",
-            "Clientes",
-            "Devolucoes",
-            "Devoluções",
-            "Solicitações de Devoluções",
-            "Devoluções solicitadas",
-            "Registro devolutivo",
-            "Devolucoes SIGOT",
-        ),
-    ),
-    AppSheetView(
-        id="transportes_descarga",
-        label="Transportes de descarga",
-        icon="⬇️",
-        kind="grouped_list",
-        table="Descarga",
-        group_column="CampoLivre1",
-        display_columns=(
-            "Nome Motorista",
-            "Transporte",
-            "Status do transporte",
-            "Transportadora",
-            "CampoLivre2",
-            "CampoLivre3",
-            "Operador",
-            "Hora Chegada",
-        ),
-        sync_tables=("Descarga", "Motoristas"),
+        sync_tables=("Eventos do Lote",),
     ),
     AppSheetView(
         id="checklist_normalizado",
@@ -346,11 +266,6 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
             "Pendencias",
         ),
         sync_tables=(
-            "CheckList Carregamento",
-            "CheckList Carga",
-            "CheckList descarga",
-            "CheckListUsina",
-            "CheckListTSG",
             *(spec.table_name for spec in OPERATIONAL_CHECKLIST_SPECS),
             "Checklist Normalizado",
         ),
@@ -379,30 +294,11 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
         for spec in OPERATIONAL_CHECKLIST_SPECS
     ),
     AppSheetView(
-        id="fila_operacional",
-        label="Fila Operacional",
-        icon="FILA",
-        kind="table",
-        table="Fila",
-        display_columns=(
-            "Transporte",
-            "Status",
-            "Nome Motorista",
-            "Motorista",
-            "Cavalo",
-            "Carreta",
-            "Destino",
-            "Localização inicial",
-            "Data/Hora Disponibilidade",
-        ),
-        sync_tables=("Fila", "Motoristas", "Cavalos", "Carretas"),
-    ),
-    AppSheetView(
         id="gestao_janelas",
         label="Gestão de Janelas",
         icon="JAN",
         kind="table",
-        table="Gestão de Janelas",
+        table="Janelas",
         display_columns=(
             "Dia",
             "Janelas Dia",
@@ -410,8 +306,12 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
             "Janela Reservada",
             "Operação Reserva",
             "Motivo Bloqueio",
+            "InicioPrevisto",
+            "FimPrevisto",
+            "TipoOperacao",
+            "Status",
         ),
-        sync_tables=("Gestão de Janelas", "Horários Base"),
+        sync_tables=("Janelas", "Agendamentos", "Transportes"),
     ),
     AppSheetView(
         id="janelas_carregamento",
@@ -430,16 +330,7 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
             "Operação Agendamento",
             "Motivo Bloqueio",
         ),
-        sync_tables=("Janelas de carregamento", "Agendamentos", "Descarga"),
-    ),
-    AppSheetView(
-        id="janelas_descarga",
-        label="Janelas Descarga",
-        icon="JDES",
-        kind="table",
-        table="Janelas de Descarga",
-        display_columns=("Data / Hora", "Dia", "Hora", "Disponivel?"),
-        sync_tables=("Janelas de Descarga",),
+        sync_tables=("Janelas de carregamento", "Agendamentos", "Transportes"),
     ),
     AppSheetView(
         id="movimentacoes_internas",
@@ -483,13 +374,12 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
         display_columns=(
             "Programação",
             "Material",
-            "Prioridade",
-            "Status",
+            "Info1",
+            "Status Execução",
             "Status Fiscal",
             "Quantidade Solicitada",
-            "Quantidade em estoque",
             "Quantidade Separada",
-            "Data Prevista",
+            "Quantidade Expedida",
         ),
         sync_tables=("Prioridades Materiais", "Produtos", "Estoque Atual"),
     ),
@@ -627,7 +517,7 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
             "NaoConformidades",
             "PrazoAcao",
         ),
-        sync_tables=("Equipamentos", "Operadores", "Inspecoes"),
+        sync_tables=("Equipamentos", "Users", "Operadores Ativos", "Inspecoes"),
     ),
     AppSheetView(
         id="equipamentos_checklists_empilhadeiras",
@@ -645,7 +535,7 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
             "ResultadoGeral",
             "PDFArquivo",
         ),
-        sync_tables=("Equipamentos", "Operadores", "Checklists Empilhadeiras"),
+        sync_tables=("Equipamentos", "Users", "Operadores Ativos", "Checklists Empilhadeiras"),
     ),
     AppSheetView(
         id="equipamentos_pecas_criticas",
@@ -671,16 +561,17 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
         label="Operadores",
         icon="OPER",
         kind="table",
-        table="Operadores",
+        table="Operadores Ativos",
         display_columns=(
             "Nome",
             "CPF",
-            "CNH",
-            "Certificacao",
-            "ValidadeCertificacao",
-            "Status",
+            "Email",
+            "Celular",
+            "Funcao",
+            "VencimentoCNH",
+            "Ativo",
         ),
-        sync_tables=("Operadores",),
+        sync_tables=("Users", "Operadores Ativos"),
     ),
     AppSheetView(
         id="equipamentos_documentos",
@@ -714,7 +605,7 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
             "Motivo",
             "Status",
         ),
-        sync_tables=("Equipamentos", "Operadores", "Movimentacoes"),
+        sync_tables=("Equipamentos", "Users", "Operadores Ativos", "Movimentacoes"),
     ),
     AppSheetView(
         id="clientes",
@@ -728,21 +619,21 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
     AppSheetView(
         id="cadastros",
         label="Cadastros",
-        icon="📁",
+        icon="CAD",
         kind="gallery",
-        table="Cadastros",
-        sync_tables=("Cadastros",),
+        table=None,
+        sync_tables=(),
         gallery_targets=(
-            ("Carretas", "Carretas", "🚛"),
-            ("Cavalos", "Cavalos", "🚚"),
+            ("Carretas", "Veiculos", "🚛"),
+            ("Cavalos", "Veiculos", "🚚"),
             ("Clientes", "Clientes", "🤝"),
-            ("Motoristas", "Motoristas", "🧑‍✈️"),
+            ("Motoristas", "Motoristas", "MOT"),
             ("Transportadores", "Transportadores", "🚌"),
         ),
     ),
     AppSheetView(
         id="usuarios",
-        label="Usuários",
+        label="Colaboradores",
         icon="USR",
         kind="table",
         table="Users",
@@ -758,11 +649,11 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
         sync_tables=("Users",),
     ),
     AppSheetView(
-        id="homologacao_sigot",
-        label="Homologacao SIGOT",
+        id="homologacao_terminal",
+        label="Homologacao operacional",
         icon="HML",
         kind="table",
-        table="Homologacao SIGOT",
+        table="Homologacao Expedire",
         display_columns=(
             "Frente",
             "Status",
@@ -772,62 +663,231 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
         ),
         sync_tables=(
             "Estoque Atual",
-            "Transportes SIGOT",
+            "Transportes Terminal",
             "Checklist Normalizado",
-            "Devolucoes SIGOT",
-            "Requisitos AMB2026 SIGOT",
-            "Homologacao SIGOT",
+            "Requisitos AMB2026 Expedire",
+            "Homologacao Expedire",
         ),
     ),
     AppSheetView(
-        id="requisitos_amb2026_sigot",
+        id="requisitos_amb2026_terminal",
         label="Requisitos AMB2026",
         icon="REQ",
         kind="table",
-        table="Requisitos AMB2026 SIGOT",
+        table="Requisitos AMB2026 Expedire",
         display_columns=(
             "RequisitoId",
             "Categoria",
             "Status Cliente",
             "Prioridade",
             "Descricao",
-            "Acao SIGOT",
+            "Acao Expedire",
         ),
-        sync_tables=("Requisitos AMB2026 SIGOT",),
+        sync_tables=("Requisitos AMB2026 Expedire",),
     ),
 )
 
-PRIMARY_RAIL_VIEW_IDS: tuple[str, ...] = (
-    "home",
-    "programacoes",
-    "transportes_unificados",
-    "fila_operacional",
-    "checklist_normalizado",
-    "estoque_atual",
-    "coleta_saida_enxuta",
-    "eventos_lote",
-    "transportes_sigot",
-    "motoristas",
-    "veiculos_unificados",
-    "transportadores",
+_AMB_SHELL_VIEWS: list[AppSheetView] = [
+    AppSheetView(
+        id=spec.view_id,
+        label=spec.label,
+        icon=spec.icon,
+        kind="table",
+        table=spec.table_name,
+        display_columns=spec.display_columns,
+        sync_tables=(spec.table_name,),
+    )
+    for spec in AMB_SHELL_SPECS
+]
+_AMB_SHELL_VIEWS.append(
+    AppSheetView(
+        id="materiais_em_transito",
+        label="Materiais em Transito",
+        icon="TRN",
+        kind="table",
+        table=MATERIAIS_EM_TRANSITO_TABLE,
+        display_columns=(
+            "NumeroTransporte",
+            "Status",
+            "Origem",
+            "Destino",
+            "Motorista",
+            "Transportadora",
+            "Placas",
+            "Qtd NFs",
+            "Peso Previsto",
+            "Data Prevista",
+            "Divergencia",
+        ),
+        sync_tables=(
+            "Transportes",
+            "Notas Fiscais Transporte",
+            MATERIAIS_EM_TRANSITO_TABLE,
+        ),
+    )
 )
+_AMB_SHELL_VIEWS.extend(
+    [
+        AppSheetView(
+            id="inventario_rotativo",
+            label="Inventario rotativo",
+            icon="INV",
+            kind="table",
+            table=INVENTARIO_ROTATIVO_TABLE,
+            display_columns=(
+                "Ciclo",
+                "Lote",
+                "NF",
+                "Cliente",
+                "Material",
+                "PesoSistema",
+                "PesoContado",
+                "DivergenciaKg",
+                "Status",
+                "PlanoAcao",
+                "Responsavel",
+            ),
+            sync_tables=("Estoque Atual", "Lotes Operacionais", INVENTARIO_ROTATIVO_TABLE),
+        ),
+        AppSheetView(
+            id="reconciliacao_sap",
+            label="Reconciliacao SAP diaria",
+            icon="REC",
+            kind="table",
+            table=RECONCILIACAO_SAP_TABLE,
+            display_columns=(
+                "Escopo",
+                "Chave",
+                "SapRef",
+                "StatusLocal",
+                "StatusSap",
+                "Divergencia",
+                "IntegracaoHabilitada",
+                "AcaoRecomendada",
+            ),
+            sync_tables=(
+                "Lotes Operacionais",
+                "Estoque Atual",
+                "Transportes",
+                RECONCILIACAO_SAP_TABLE,
+            ),
+        ),
+        AppSheetView(
+            id="sap_fiori_operacoes",
+            label="Operacoes SAP Fiori",
+            icon="SAP",
+            kind="table",
+            table=SAP_FIORI_OPERACOES_TABLE,
+            display_columns=(
+                "RegistroId",
+                "Titulo",
+                "Status",
+                "Prioridade",
+                "Evidencia",
+                "Observacoes",
+                "ReqAmb",
+            ),
+            sync_tables=(SAP_FIORI_OPERACOES_TABLE,),
+        ),
+        AppSheetView(
+            id="equipamentos_indicadores",
+            label="Indicadores de equipamentos",
+            icon="MTBF",
+            kind="table",
+            table=EQUIPAMENTOS_INDICADORES_TABLE,
+            display_columns=(
+                "Codigo",
+                "Descricao",
+                "Status",
+                "ProximaPreventiva",
+                "AlertaPreventiva",
+                "MTBF_Dias",
+                "MTTR_Horas",
+                "QtdOS",
+                "PecasAbaixoMinimo",
+            ),
+            sync_tables=(
+                "Equipamentos",
+                "Manutencoes",
+                "Pecas Criticas",
+                EQUIPAMENTOS_INDICADORES_TABLE,
+            ),
+        ),
+        AppSheetView(
+            id="alertas_preventiva",
+            label="Alertas de preventiva",
+            icon="PREV",
+            kind="table",
+            table=ALERTAS_PREVENTIVA_TABLE,
+            display_columns=(
+                "Codigo",
+                "Descricao",
+                "ProximaPreventiva",
+                "DiasParaPreventiva",
+                "Severidade",
+                "StatusEquipamento",
+                "AcaoRecomendada",
+            ),
+            sync_tables=("Equipamentos", ALERTAS_PREVENTIVA_TABLE),
+        ),
+        AppSheetView(
+            id="pecas_criticas_alertas",
+            label="Alertas de pecas criticas",
+            icon="PEC!",
+            kind="table",
+            table=PECAS_CRITICAS_ALERTAS_TABLE,
+            display_columns=(
+                "CodigoPeca",
+                "Descricao",
+                "EquipamentoId",
+                "EstoqueAtual",
+                "EstoqueMinimo",
+                "Deficit",
+                "Fornecedor",
+                "Status",
+                "AcaoRecomendada",
+            ),
+            sync_tables=("Pecas Criticas", PECAS_CRITICAS_ALERTAS_TABLE),
+        ),
+    ]
+)
+
+APPSHEET_VIEWS = APPSHEET_VIEWS + tuple(_AMB_SHELL_VIEWS)
+
+
+# Rail lateral desativada: navegacao fica nos menus AMB (amb_module_menus).
+# Views continuam acessiveis via open_view / terminal_view.
+PRIMARY_RAIL_VIEW_IDS: tuple[str, ...] = ()
 
 
 def get_view(view_id: str) -> AppSheetView | None:
     for view in APPSHEET_VIEWS:
         if view.id == view_id:
+            if view.table is not None and not is_active_terminal_table(view.table):
+                return None
             return view
     return None
 
 
 def visible_appsheet_views() -> tuple[AppSheetView, ...]:
     lookup = {view.id: view for view in APPSHEET_VIEWS}
-    return tuple(lookup[view_id] for view_id in PRIMARY_RAIL_VIEW_IDS if view_id in lookup)
+    return tuple(
+        view
+        for view_id in PRIMARY_RAIL_VIEW_IDS
+        if (view := lookup.get(view_id)) is not None
+        and (view.table is None or is_active_terminal_table(view.table))
+    )
 
 
 def sync_tables_for_view(view: AppSheetView) -> list[str]:
+    if view.table is not None and not is_active_terminal_table(view.table):
+        return []
+
+    def active(name: str) -> bool:
+        return not is_eliminated_terminal_table(name) and is_active_terminal_table(name)
+
     if view.sync_tables:
-        return list(view.sync_tables)
-    if view.table:
+        return [name for name in view.sync_tables if active(name)]
+    if view.table and active(view.table):
         return [view.table]
     return []

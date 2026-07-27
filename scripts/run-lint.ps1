@@ -6,3 +6,4 @@ pip install -r requirements-dev.txt
 
 python -m ruff check app tests scripts
 python -m mypy app
+python scripts\check_encoding.py

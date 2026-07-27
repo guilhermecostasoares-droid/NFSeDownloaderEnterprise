@@ -1,8 +1,9 @@
-"""Timeline virtual de eventos por lote para o SIGOT/Expedire."""
+﻿"""Timeline virtual de eventos por lote para o Expedire/Expedire."""
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 EVENTOS_LOTE_TABLE = "Eventos do Lote"
 
@@ -17,125 +18,21 @@ EVENTOS_LOTE_COLUMNS: tuple[str, ...] = (
     "Transporte",
     "Localizacao",
     "Peso",
+    "Cor Etiqueta Marcação",
+    "CodigoEtiqueta",
     "Imagem",
     "Observacao",
+    "TipoAnomalia",
+    "LoteOriginal",
+    "LoteNovo",
+    "DataResolucao",
 )
 
 
 def build_eventos_lote_rows(
     row_provider: Callable[[str], list[dict[str, Any]]],
 ) -> list[dict[str, Any]]:
-    rows: list[dict[str, Any]] = []
-    sap_by_lote = _sap_index(row_provider("Base de Lotes"))
-
-    for row in row_provider("Entrada de lotes"):
-        lote = _lote(row)
-        if not lote:
-            continue
-        sap_ref = _first(row, "SapRef") or sap_by_lote.get(lote, "")
-        rows.append(
-            _event(
-                row,
-                lote=lote,
-                sap_ref=sap_ref,
-                tipo="Recepcao",
-                data=_first(row, "DataDeRecebimento", "DataNF"),
-                status=_first(row, "Status", "Situacao", "StatusFiscalAtual"),
-                origem="Entrada de lotes",
-                transporte=_first(row, "TransporteEntrada", "Transporte"),
-                localizacao=_first(row, "Localizacao", "EndPatio"),
-                peso=_first(row, "PesoLote"),
-                observacao=_first(row, "MotivosAnomalias", "Anomalias"),
-            )
-        )
-        devolucao_data = _first(row, "DataDevolucao")
-        devolucao_nf = _first(row, "NFEDevolutiva")
-        if devolucao_data or devolucao_nf:
-            rows.append(
-                _event(
-                    row,
-                    lote=lote,
-                    sap_ref=sap_ref,
-                    tipo="Devolucao",
-                    data=devolucao_data,
-                    status="Devolucao",
-                    origem="Entrada de lotes",
-                    transporte=_first(row, "Carregamento", "Transporte"),
-                    peso=_first(row, "PesoLote"),
-                    observacao=devolucao_nf,
-                )
-            )
-
-    for row in row_provider("Coleta Saída"):
-        lote = _lote(row)
-        if not lote:
-            continue
-        rows.append(
-            _event(
-                row,
-                lote=lote,
-                sap_ref=sap_by_lote.get(lote, ""),
-                tipo="Saida",
-                data=_first(row, "Data de expedição"),
-                status=_first(row, "Status"),
-                origem="Coleta Saída",
-                transporte=_first(row, "Transporte", "Transporte de Entrada"),
-                peso=_first(row, "Peso Lote"),
-                observacao=_first(row, "Leitura", "Código de barras"),
-            )
-        )
-
-    for row in row_provider("Rastro Localizações"):
-        lote = _lote(row)
-        if not lote:
-            continue
-        rows.append(
-            _event(
-                row,
-                lote=lote,
-                sap_ref=sap_by_lote.get(lote, ""),
-                tipo="Localizacao",
-                data=_first(row, "Data", "Data Evento", "_RowNumber"),
-                status="",
-                origem="Rastro Localizações",
-                localizacao=_first(row, "Endereço", "Quadra", "Coordenada"),
-                observacao=_first(row, "Leitura", "Coordenada"),
-            )
-        )
-
-    for row in row_provider("Avarias"):
-        lote = _lote(row)
-        if not lote:
-            continue
-        rows.append(
-            _event(
-                row,
-                lote=lote,
-                sap_ref=sap_by_lote.get(lote, ""),
-                tipo="Avaria",
-                data=_first(row, "Data", "Data / Hora de desembalo", "Data de solicitação Customer"),
-                status=_first(row, "Status", "Passivo de Bloqueio?"),
-                origem="Avarias",
-                observacao=_first(row, "Tipo de Avaria", "Obs", "Resolução"),
-            )
-        )
-
-    for row in row_provider("Imagens"):
-        lote = _lote(row)
-        if not lote:
-            continue
-        rows.append(
-            _event(
-                row,
-                lote=lote,
-                sap_ref=sap_by_lote.get(lote, ""),
-                tipo="Imagem",
-                data=_first(row, "Data"),
-                status=_first(row, "Status"),
-                origem="Imagens",
-                imagem=_first(row, "Imagem"),
-            )
-        )
+    rows = [dict(row) for row in row_provider(EVENTOS_LOTE_TABLE)]
 
     rows.sort(key=lambda row: (str(row.get("Lote") or ""), _event_order(row), str(row.get("EventoId") or "")))
     return rows
@@ -203,12 +100,18 @@ def _row_number(row: dict[str, Any]) -> int:
 
 
 def _event_order(row: dict[str, Any]) -> int:
+    tipo = str(row.get("Tipo Evento") or row.get("TipoEvento") or "").strip()
     order = {
         "Recepcao": 1,
+        "Entrada": 1,
         "Localizacao": 2,
+        "Movimentacao": 2,
         "Avaria": 3,
+        "Anomalia": 3,
         "Imagem": 4,
-        "Devolucao": 5,
-        "Saida": 6,
+        "Reclassificacao": 5,
+        "Reclassificação": 5,
+        "Devolucao": 6,
+        "Saida": 7,
     }
-    return order.get(str(row.get("Tipo Evento") or ""), 99)
+    return order.get(tipo, 99)

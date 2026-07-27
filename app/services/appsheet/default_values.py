@@ -1,4 +1,4 @@
-"""Defaults operacionais para formularios AppSheet/Terminal."""
+"""Defaults operacionais para formularios do Terminal Expedire."""
 
 from __future__ import annotations
 

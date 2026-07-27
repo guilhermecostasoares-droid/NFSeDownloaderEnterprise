@@ -68,10 +68,18 @@ A tela **Configurações** permite escolher a pasta dos downloads e alterar os t
 - Erros em uma nota não interrompem as demais notas da fila.
 - A fila pode ser cancelada pela tela Downloads.
 
+## Fluxo ponta a ponta
+
+O fluxo operacional completo, incluindo login, backend Terminal, inputs, SAP,
+lotes, agenda, checklists, PDFs e NFS-e, esta documentado em
+`docs/FLUXO_PRINCIPAL_PONTA_A_PONTA.md`.
+
 ## Testes
 
 ```powershell
-python -m unittest discover -s tests -v
+.\scripts\run-tests.ps1
+.\scripts\run-tests.ps1 -All
+.\scripts\run-slow-tests.ps1
 ```
 
 ## Scripts manuais

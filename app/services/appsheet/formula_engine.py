@@ -1,15 +1,15 @@
-"""Motor de autofill / fórmulas AppSheet replicadas em Python.
+"""Motor de autofill e formulas do Terminal replicadas em Python.
 
 Regras declarativas: ao mudar uma coluna Ref, copia campos da tabela
-referenciada (comportamento típico de Initial Value / App formula com LOOKUP).
+referenciada.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import re
-from typing import Any, Callable
-
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
 
 @dataclass(slots=True, frozen=True)
 class AutofillRule:
@@ -22,74 +22,8 @@ class AutofillRule:
     copy_fields: dict[str, str]  # destino_local -> coluna_na_lookup
 
 
-# Regras prioritárias (Entradas, Entrada de lotes, Agendamentos, Descarga).
-# Ampliar conforme documentação AppSheet / PDF de colunas.
+# Regras prioritarias para tabelas ativas no Neon.
 AUTOFILL_RULES: tuple[AutofillRule, ...] = (
-    AutofillRule(
-        table="Entrada de lotes",
-        trigger_column="NFEVigente",
-        lookup_table="Entradas",
-        lookup_key="Row Id",
-        copy_fields={
-            "NF": "NF",
-            "Cliente": "Cliente",
-            "Nome Cliente": "Nome Cliente",
-            "Código": "Código",
-            "Data Recepção": "Data Recepção",
-            "Transporte": "Transporte",
-        },
-    ),
-    AutofillRule(
-        table="Entrada de lotes",
-        trigger_column="NFE",
-        lookup_table="Entradas",
-        lookup_key="Row Id",
-        copy_fields={
-            "NF": "NF",
-            "Cliente": "Cliente",
-            "Nome Cliente": "Nome Cliente",
-        },
-    ),
-    AutofillRule(
-        table="Coleta Saída",
-        trigger_column="Entrada de Lote",
-        lookup_table="Entrada de lotes",
-        lookup_key="Chave",
-        copy_fields={
-            "Lotes": "Lotes",
-            "Peso Lote": "PesoLote",
-            "Transporte": "Transporte",
-        },
-    ),
-    AutofillRule(
-        table="Coleta Saída",
-        trigger_column="Transporte",
-        lookup_table="Agendamentos",
-        lookup_key="Transporte",
-        copy_fields={
-            "Nome Motorista": "Nome Motorista",
-            "Transportadora": "Transportadora",
-        },
-    ),
-    AutofillRule(
-        table="Imagens",
-        trigger_column="Lote",
-        lookup_table="Entrada de lotes",
-        lookup_key="Lotes",
-        copy_fields={
-            "Status": "Status",
-        },
-    ),
-    AutofillRule(
-        table="Avarias",
-        trigger_column="Lotes",
-        lookup_table="Entrada de lotes",
-        lookup_key="Lotes",
-        copy_fields={
-            "Status": "Status",
-        },
-    ),
-    # Agendamentos — App formulas SELECT/LOOKUP do AppDef
     AutofillRule(
         table="Agendamentos",
         trigger_column="Motorista",
@@ -109,28 +43,6 @@ AUTOFILL_RULES: tuple[AutofillRule, ...] = (
         copy_fields={
             "Carreta 2": "Carreta 2",
             "Classe Veículo": "Classe Veículo",
-        },
-    ),
-    # Descarga — App formulas / Initial Value do AppDef
-    AutofillRule(
-        table="Descarga",
-        trigger_column="Motorista",
-        lookup_table="Motoristas",
-        lookup_key="CPF",
-        copy_fields={
-            "CNH Motorista": "CNH",
-            "Cavalo": "Cavalo Atual",
-            "Carreta 1": "Carreta Atual",
-        },
-    ),
-    AutofillRule(
-        table="Descarga",
-        trigger_column="Carreta 1",
-        lookup_table="Carretas",
-        lookup_key="Carreta",
-        copy_fields={
-            "Carreta 2": "Carreta 2",
-            "Tipo da carreta": "Modelo",
         },
     ),
 )
@@ -155,10 +67,24 @@ class FormulaEngine:
 
     def trigger_columns(self, table_name: str) -> list[str]:
         columns = [rule.trigger_column for rule in self.rules_for(table_name)]
+        if table_name == "Prioridades Materiais" and "Material" not in columns:
+            columns.append("Material")
         barcode_column = self._barcode_column(table_name)
         if barcode_column and barcode_column not in columns:
             columns.append(barcode_column)
         return columns
+
+    def _provider_rows(
+        self,
+        table_name: str,
+        *,
+        search_text: str = "",
+        limit: int = 200,
+    ) -> list[dict[str, Any]]:
+        try:
+            return self.row_provider(table_name, search_text=search_text, limit=limit) or []
+        except TypeError:
+            return self.row_provider(table_name) or []
 
     def apply(
         self,
@@ -172,18 +98,13 @@ class FormulaEngine:
         barcode_column = self._barcode_column(table_name)
         if barcode_column and (
             changed_column in (None, barcode_column)
-            or result.get("Lote" if table_name == "Coletas" else "Lotes") in (None, "")
+            or result.get("Lotes") in (None, "")
         ):
             lot, weight = self._parse_barcode(result.get(barcode_column))
             if lot:
-                result["Lote" if table_name == "Coletas" else "Lotes"] = lot
+                result["Lotes"] = lot
             if weight:
-                if table_name == "Entrada de lotes":
-                    result["PesoLote"] = weight
-                elif table_name == "Coletas":
-                    result["Peso"] = weight
-                else:
-                    result["Peso Lote"] = weight
+                result["Peso Lote"] = weight
         rules = self.rules_for(table_name)
         if changed_column:
             rules = [rule for rule in rules if rule.trigger_column == changed_column]
@@ -209,62 +130,186 @@ class FormulaEngine:
             ):
                 if changed_column == "Data prevista" or result.get("Data/Hora") in (None, ""):
                     result["Data/Hora"] = prevista
-        # Descarga: recompute virtuais (StatusCor, Nome Motorista, Data/Hora, …)
-        if table_name == "Descarga":
-            from app.services.appsheet.virtual_columns import enrich_descarga_row
-
-            result = enrich_descarga_row(result, row_provider=self.row_provider)
+        if table_name == "Prioridades Materiais" and (
+            changed_column in (None, "Material")
+            or result.get("Info1") in (None, "")
+            or result.get("Quantidade em estoque") in (None, "")
+        ):
+            self._apply_material_lookup(result, changed_column=changed_column)
         return result
 
     @staticmethod
     def _barcode_column(table_name: str) -> str | None:
-        if table_name == "Entrada de lotes":
-            return "LeituraBobina"
-        if table_name == "Coletas":
-            return "LeituraEtiqueta"
-        if table_name == "Coleta Saída":
-            return "Código de barras"
         return None
+
+    def _apply_material_lookup(
+        self,
+        values: dict[str, Any],
+        *,
+        changed_column: str | None = None,
+    ) -> None:
+        material = self._normalize(values.get("Material"))
+        if not material:
+            return
+        product = self._find_material_product(material)
+        description = self._first(
+            product,
+            "Descrição",
+            "Descricao",
+            "Descricao Material",
+            "Descrição Material",
+        )
+        if description and (changed_column == "Material" or values.get("Info1") in (None, "")):
+            values["Info1"] = description
+        values["Quantidade em estoque"] = self._format_number(
+            self._stock_for_material(material, values)
+        )
+
+    def _find_material_product(self, material: str) -> dict[str, Any]:
+        try:
+            rows = self._provider_rows("Produtos", search_text=material, limit=50)
+        except Exception:
+            return {}
+        for row in rows:
+            if material in {
+                self._normalize(row.get("Material")),
+                self._normalize(row.get("Mat")),
+                self._normalize(row.get("Código")),
+                self._normalize(row.get("Codigo")),
+            }:
+                return row
+        return {}
+
+    def _stock_for_material(self, material: str, values: dict[str, Any]) -> float:
+        try:
+            rows = self._provider_rows("Estoque Atual", search_text=material, limit=500)
+        except Exception:
+            return 0.0
+        clients = self._programacao_clientes(values)
+        total = 0.0
+        for row in rows:
+            if material not in {
+                self._normalize(row.get("Material")),
+                self._normalize(row.get("Produto")),
+            }:
+                continue
+            if clients:
+                row_clients = {
+                    self._normalize(row.get("Cliente")),
+                    self._normalize(row.get("Nome Cliente")),
+                    self._normalize(row.get("NomeCliente")),
+                    self._normalize(row.get("Destinatario")),
+                }
+                row_clients.discard("")
+                if not clients.intersection(row_clients):
+                    continue
+            status = self._normalize(row.get("Status Operacional") or row.get("Status"))
+            if "exped" in status or "alocado" in status:
+                continue
+            total += self._to_float(
+                row.get("Peso Atual")
+                or row.get("PesoAtual")
+                or row.get("Peso Recebido")
+                or row.get("Peso")
+                or row.get("Quantidade")
+            )
+        return total
+
+    def _programacao_cliente(self, values: dict[str, Any]) -> str:
+        clients = sorted(self._programacao_clientes(values))
+        return clients[0] if clients else ""
+
+    def _programacao_clientes(self, values: dict[str, Any]) -> set[str]:
+        key = self._normalize(values.get("Programação") or values.get("Programacao"))
+        if not key:
+            return set()
+        try:
+            rows = self._provider_rows("Programações", search_text=key, limit=20)
+        except Exception:
+            return set()
+        for row in rows:
+            if key in {
+                self._normalize(row.get("Chave")),
+                self._normalize(row.get("_Id")),
+                self._normalize(row.get("Row Id")),
+            }:
+                raw = str(row.get("Cliente") or row.get("Nome Cliente") or "")
+                parts = [
+                    self._normalize(part)
+                    for part in raw.replace(";", ",").split(",")
+                    if self._normalize(part)
+                ]
+                return set(parts)
+        return set()
+
+    @staticmethod
+    def _first(row: dict[str, Any], *keys: str) -> Any:
+        for key in keys:
+            value = row.get(key)
+            if value not in (None, ""):
+                return value
+        return ""
+
+    @staticmethod
+    def _to_float(value: Any) -> float:
+        text = str(value or "").strip().replace(".", "").replace(",", ".")
+        if not text:
+            return 0.0
+        try:
+            return float(text)
+        except ValueError:
+            return 0.0
+
+    @staticmethod
+    def _format_number(value: float) -> str:
+        return f"{float(value):.3f}".rstrip("0").rstrip(".")
 
     def _parse_barcode(self, value: Any) -> tuple[str, str]:
         barcode = re.sub(r"\s+", "", str(value or "").strip().upper())
         if not barcode:
             return "", ""
 
-        candidates = []
-        try:
-            candidates = list(self.row_provider("Base de Lotes") or [])
-        except Exception:
-            candidates = []
-        known_lots = []
-        for row in candidates:
-            lot = str(row.get("Lote") or row.get("Lotes") or "").strip().upper()
-            if lot and lot not in known_lots:
-                known_lots.append(lot)
-
+        # Prefer regex extraction to avoid loading Base de Lotes.
         lot = ""
-        for candidate in known_lots:
-            if barcode.startswith(candidate) or candidate in barcode:
-                lot = candidate
-                break
-            if len(candidate) >= 10 and candidate[:-3] in barcode:
-                try:
-                    encoded_sequence = f"{int(candidate[-3:]):04d}00"
-                except ValueError:
-                    encoded_sequence = ""
-                if encoded_sequence and encoded_sequence in barcode[:32]:
-                    lot = candidate
-                    break
+        short = re.match(r"([A-Z]\d{9})", barcode)
+        if short:
+            lot = short.group(1)
+        else:
+            sequence_match = re.match(r"\d*?(\d{4})00[A-Z]", barcode)
+            base_match = re.search(r"\d{2}/\d{2}/\d{2}([A-Z]\d{6})", barcode)
+            if sequence_match and base_match:
+                lot = f"{base_match.group(1)}{int(sequence_match.group(1)):03d}"
 
         if not lot:
-            short = re.match(r"([A-Z]\d{9})", barcode)
-            if short:
-                lot = short.group(1)
-            else:
-                sequence_match = re.match(r"\d*?(\d{4})00[A-Z]", barcode)
-                base_match = re.search(r"\d{2}/\d{2}/\d{2}([A-Z]\d{6})", barcode)
-                if sequence_match and base_match:
-                    lot = f"{base_match.group(1)}{int(sequence_match.group(1)):03d}"
+            candidates = []
+            try:
+                candidates = list(
+                    self._provider_rows(
+                        "Base de Lotes",
+                        search_text=barcode[:20],
+                        limit=50,
+                    )
+                )
+            except Exception:
+                candidates = []
+            known_lots = []
+            for row in candidates:
+                candidate_lot = str(row.get("Lote") or row.get("Lotes") or "").strip().upper()
+                if candidate_lot and candidate_lot not in known_lots:
+                    known_lots.append(candidate_lot)
+
+            for candidate in known_lots:
+                if barcode.startswith(candidate) or candidate in barcode:
+                    lot = candidate
+                    break
+                if len(candidate) >= 10 and candidate[:-3] in barcode:
+                    try:
+                        encoded_sequence = f"{int(candidate[-3:]):04d}00"
+                    except ValueError:
+                        encoded_sequence = ""
+                    if encoded_sequence and encoded_sequence in barcode[:32]:
+                        lot = candidate
+                        break
 
         weight = ""
         if lot and barcode.startswith(lot):
@@ -284,7 +329,11 @@ class FormulaEngine:
             return None
         needle_digits = "".join(ch for ch in needle if ch.isdigit())
         try:
-            rows = self.row_provider(rule.lookup_table) or []
+            rows = self._provider_rows(
+                rule.lookup_table,
+                search_text=str(trigger_value or ""),
+                limit=100,
+            )
         except Exception:
             return None
         for row in rows:

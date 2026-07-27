@@ -1,7 +1,9 @@
-import unittest
+﻿import unittest
 from datetime import date, datetime
 from unittest.mock import MagicMock
 
+from app.repositories.appsheet_cache_repository import AppSheetCacheRepository
+from app.services.appsheet.data_policy import is_active_terminal_table
 from app.services.appsheet.schedule_service import (
     SCHEDULE_SOURCES,
     ScheduleService,
@@ -11,8 +13,15 @@ from app.services.appsheet.schedule_service import (
     record_matches_day,
     resolve_color_hex,
 )
-from app.services.appsheet.table_views import TableReference, display_columns_for, references_for
+from app.services.appsheet.table_views import (
+    TableReference,
+    detail_columns_for,
+    display_columns_for,
+    form_columns_for,
+    references_for,
+)
 from app.services.appsheet.terminal_service import TerminalService
+from tests.helpers import MemoryDatabase
 
 
 class ScheduleServiceTests(unittest.TestCase):
@@ -57,14 +66,16 @@ class ScheduleServiceTests(unittest.TestCase):
         row = {"Data Agendamento": "10/07/2026 11:00:00"}
         self.assertTrue(record_matches_day(row, ("Data Agendamento", "Data/Hora"), date(2026, 7, 10)))
 
-    def test_build_carregamento_event_uses_data_agendamento(self):
+    def test_build_carregamento_event_uses_agendamento_inicio(self):
         source = SCHEDULE_SOURCES[0]
-        self.assertEqual(source.start_field, "DataAgendamento")
+        self.assertEqual(source.table, "Agendamentos")
+        self.assertEqual(source.start_field, "InicioPrevisto")
         row = {
+            "AgendamentoId": "ag-1",
             "TransporteId": "abc",
             "TipoOperacao": "Carregamento",
-            "DataAgendamento": "10/07/2026 11:00:00",
-            "MotoristaId": "JOAO SILVA - Carga Marcada",
+            "InicioPrevisto": "10/07/2026 11:00:00",
+            "NumeroTransporte": "610",
             "Status": "Carregando",
         }
         event = build_schedule_event(row, source)
@@ -74,15 +85,16 @@ class ScheduleServiceTests(unittest.TestCase):
         # Em processo → azul (status), não a Cor Laranja
         self.assertEqual(event.color_hex, "#3b82f6")
 
-    def test_build_descarga_event_uses_unified_schedule_fields(self):
-        source = SCHEDULE_SOURCES[1]
-        self.assertEqual(source.start_field, "DataAgendamento")
-        self.assertEqual(source.fallback_start_field, "DataPrevista")
+    def test_build_descarga_event_uses_unified_agendamento_fields(self):
+        source = SCHEDULE_SOURCES[0]
+        self.assertEqual(source.start_field, "InicioPrevisto")
+        self.assertEqual(source.fallback_start_field, "DataAgendada")
         row = {
+            "AgendamentoId": "ag-2",
             "TransporteId": "xyz",
             "TipoOperacao": "Descarga",
-            "DataAgendamento": "02/07/2026 08:00:00",
-            "MotoristaId": "MOTORISTA TESTE",
+            "InicioPrevisto": "02/07/2026 08:00:00",
+            "NumeroTransporte": "6102595677",
             "Status": "Aguardando Motorista",
         }
         event = build_schedule_event(row, source)
@@ -90,24 +102,25 @@ class ScheduleServiceTests(unittest.TestCase):
         self.assertEqual(event.start, datetime(2026, 7, 2, 8, 0, 0))
         # Aguardando motorista → amarelo (status), não StatusCor Orange
         self.assertEqual(event.color_hex, "#eab308")
-        self.assertEqual(event.title, "MOTORISTA TESTE")
+        self.assertIn("Descarga", event.title)
+        self.assertIn("6102595677", event.title)
 
     def test_fetch_month_events_buckets_by_day(self):
         source = SCHEDULE_SOURCES[0]
         rows = [
             {
-                "TransporteId": "1", "TipoOperacao": "Carregamento",
-                "DataAgendamento": "10/07/2026 11:00:00", "MotoristaId": "A",
+                "AgendamentoId": "1", "TransporteId": "1", "TipoOperacao": "Carregamento",
+                "InicioPrevisto": "10/07/2026 11:00:00", "NumeroTransporte": "A",
                 "Status": "Carregando",
             },
             {
-                "TransporteId": "2", "TipoOperacao": "Carregamento",
-                "DataAgendamento": "15/07/2026 09:00:00", "MotoristaId": "B",
+                "AgendamentoId": "2", "TransporteId": "2", "TipoOperacao": "Descarga",
+                "InicioPrevisto": "15/07/2026 09:00:00", "NumeroTransporte": "B",
                 "Status": "Aprovado",
             },
             {
-                "TransporteId": "3", "TipoOperacao": "Carregamento",
-                "DataAgendamento": "01/08/2026 09:00:00", "MotoristaId": "C",
+                "AgendamentoId": "3", "TransporteId": "3", "TipoOperacao": "Carregamento",
+                "InicioPrevisto": "01/08/2026 09:00:00", "NumeroTransporte": "C",
                 "Status": "Aguardando",
             },
         ]
@@ -116,216 +129,224 @@ class ScheduleServiceTests(unittest.TestCase):
         self.assertEqual(set(buckets.keys()), {date(2026, 7, 10), date(2026, 7, 15)})
         self.assertEqual(len(buckets[date(2026, 7, 10)]), 1)
 
+    def test_suspended_transport_event_uses_day_without_appointment(self):
+        source = SCHEDULE_SOURCES[0]
+        row = {
+            "TransporteId": "TR-1",
+            "NumeroTransporte": "610",
+            "TipoOperacao": "Carregamento",
+            "Status": "Aguardando Agendamento",
+            "InicioPrevisto": "21/07/2026",
+            "__event_table_name": "Transportes",
+        }
+
+        event = build_schedule_event(row, source)
+
+        self.assertIsNotNone(event)
+        self.assertEqual(event.table_name, "Transportes")
+        self.assertEqual(event.start, datetime(2026, 7, 21, 0, 0, 0))
+        self.assertEqual(event.color_hex, "#eab308")
+
 
 class TableViewsTests(unittest.TestCase):
-    def test_entradas_display_hides_related(self):
+    def test_notas_fiscais_display_hides_related(self):
         columns = display_columns_for(
-            "Entradas",
-            ["NF", "Related Entrada de lotes", "Refresh", "Status", "CampoLivre1"],
+            "Notas Fiscais Transporte",
+            ["Numero", "Related Base de Lotes", "Refresh", "Status", "CampoLivre1"],
         )
-        self.assertIn("NF", columns)
-        self.assertNotIn("Related Entrada de lotes", columns)
+        self.assertIn("Numero", columns)
+        self.assertNotIn("Related Base de Lotes", columns)
         self.assertNotIn("Refresh", columns)
 
-    def test_nfevigente_reference_exists(self):
-        refs = references_for("Entrada de lotes")
-        targets = {(ref.target_table, ref.target_column, ref.source_column) for ref in refs}
-        self.assertIn(("Entradas", "Row Id", "NFEVigente"), targets)
+    def test_ids_are_hidden_from_display_detail_and_forms(self):
+        all_columns = [
+            "TransporteId",
+            "AgendamentoId",
+            "Chave",
+            "Row Id",
+            "_Id",
+            "NumeroTransporte",
+            "Cliente",
+            "Lote",
+            "NF",
+        ]
 
-    def test_descarga_related_uses_id_and_transporte_entrada(self):
-        refs = references_for("Descarga")
-        lotes = next(ref for ref in refs if ref.target_table == "Entrada de lotes")
-        self.assertEqual(lotes.source_column, "_Id")
-        self.assertEqual(lotes.target_column, "TransporteEntrada")
-        self.assertEqual(lotes.related_list_column, "Related Lotes")
-        self.assertTrue(lotes.reverse)
-        base = next(ref for ref in refs if ref.target_table == "Base de Lotes")
-        self.assertEqual(base.target_column, "Transporte")
-        nfs = next(ref for ref in refs if ref.target_table == "Entradas")
-        self.assertEqual(nfs.target_column, "Transporte de Entrada")
+        for columns in (
+            display_columns_for("Transportes", all_columns),
+            detail_columns_for("Transportes", all_columns),
+            form_columns_for("Transportes", all_columns),
+        ):
+            self.assertNotIn("TransporteId", columns)
+            self.assertNotIn("AgendamentoId", columns)
+            self.assertNotIn("Chave", columns)
+            self.assertNotIn("Row Id", columns)
+            self.assertNotIn("_Id", columns)
+            self.assertIn("NumeroTransporte", columns)
+
+    def test_invoice_to_lotes_vinculo_reference_exists(self):
+        refs = references_for("Notas Fiscais Transporte")
+        targets = {(ref.target_table, ref.target_column, ref.source_column) for ref in refs}
+        self.assertIn(("Notas Fiscais do Lote", "NF", "Numero"), targets)
+
+    def test_transportes_related_uses_neon_children(self):
+        refs = references_for("Transportes")
+        lotes = next(ref for ref in refs if ref.target_table == "Lotes Operacionais")
+        self.assertEqual(lotes.target_column, "Transportes")
+        nfs = next(ref for ref in refs if ref.target_table == "Notas Fiscais Transporte")
+        self.assertEqual(nfs.target_column, "TransporteId")
+        eventos = next(ref for ref in refs if ref.target_table == "Eventos do Lote")
+        self.assertEqual(eventos.target_column, "Transporte")
 
     def test_agendamentos_related_uses_carregamento(self):
         refs = references_for("Agendamentos")
-        lotes = next(ref for ref in refs if ref.target_table == "Entrada de lotes")
-        self.assertEqual(lotes.source_column, "_Id")
-        self.assertEqual(lotes.target_column, "Carregamento")
-        self.assertEqual(lotes.related_list_column, "Related Lotes")
-        nfs = next(ref for ref in refs if ref.target_table == "Entradas")
-        self.assertEqual(nfs.target_column, "Carregamento")
-        self.assertEqual(nfs.related_list_column, "Notas Fiscais")
-        coleta = next(ref for ref in refs if ref.target_table == "Coleta Saída")
-        self.assertEqual(coleta.related_list_column, "Related Coleta Saídas")
+        targets = {ref.target_table for ref in refs}
+        self.assertIn("AgendamentoEventos", targets)
+        self.assertIn("Transportes", targets)
+        self.assertIn("Lotes Operacionais", targets)
+        self.assertIn("Eventos do Lote", targets)
+        eventos = next(ref for ref in refs if ref.target_table == "AgendamentoEventos")
+        self.assertEqual(eventos.source_column, "AgendamentoId")
+        self.assertEqual(eventos.target_column, "AgendamentoId")
+        self.assertTrue(eventos.reverse)
+        transporte = next(ref for ref in refs if ref.target_table == "Transportes")
+        self.assertEqual(transporte.source_column, "TransporteId")
+        self.assertFalse(transporte.reverse)
 
-    def test_entradas_has_reverse_lotes_reference(self):
-        refs = references_for("Entradas")
+    def test_notas_fiscais_has_reverse_lotes_reference(self):
+        refs = references_for("Notas Fiscais Transporte")
         labels = [ref.label for ref in refs]
         self.assertTrue(any("lotes" in label.lower() for label in labels))
 
+    def test_programacoes_has_children_including_transportes(self):
+        refs = references_for("Programações")
+        targets = {(ref.target_table, ref.label) for ref in refs}
+        self.assertIn(("Prioridades Materiais", "Materiais solicitados"), targets)
+        self.assertIn(("Transportes", "Transportes"), targets)
+        self.assertIn(("Agendamentos", "Agendamentos"), targets)
+
+    def test_programacoes_tables_are_active_operational_tables(self):
+        self.assertTrue(is_active_terminal_table("Programações"))
+        self.assertTrue(is_active_terminal_table("Prioridades Materiais"))
+        self.assertTrue(is_active_terminal_table("Eventos do Lote"))
+        self.assertTrue(is_active_terminal_table("Lotes Operacionais"))
+
 
 class TerminalServiceRelationTests(unittest.TestCase):
-    def test_find_related_matches_nfevigente(self):
+    def test_find_related_matches_invoice_number_to_base_lotes(self):
         client = MagicMock()
         service = TerminalService(client)
         service._load_rows = MagicMock(
             return_value=[
-                {"Chave": "L1", "NFEVigente": "NF-1", "Lotes": "L1"},
-                {"Chave": "L2", "NFEVigente": "NF-2", "Lotes": "L2"},
-                {"Chave": "L3", "NFEVigente": "NF-1", "Lotes": "L3"},
+                {"Row Id": "L1", "Número NF": "100", "Lote": "L1"},
+                {"Row Id": "L2", "Número NF": "200", "Lote": "L2"},
+                {"Row Id": "L3", "Número NF": "100", "Lote": "L3"},
             ]
         )
         reference = TableReference(
-            source_column="Row Id",
-            target_table="Entrada de lotes",
-            target_column="NFEVigente",
+            source_column="Numero",
+            target_table="Base de Lotes",
+            target_column="Número NF",
             label="Ver lotes",
             reverse=True,
         )
-        matched = service.find_related(reference, {"Row Id": "NF-1"})
+        matched = service.find_related(reference, {"Numero": "100"})
         self.assertEqual(len(matched), 2)
-        self.assertEqual({row["Chave"] for row in matched}, {"L1", "L3"})
+        self.assertEqual({row["Lote"] for row in matched}, {"L1", "L3"})
 
-    def test_find_related_descarga_by_id_and_related_keys(self):
+    def test_find_related_transport_events_by_transport_id(self):
         client = MagicMock()
         service = TerminalService(client)
         service._load_rows = MagicMock(
             return_value=[
-                {"Chave": "L1abc", "Lotes": "L1", "TransporteEntrada": "abc"},
-                {"Chave": "L2xyz", "Lotes": "L2", "TransporteEntrada": "xyz"},
-                {"Chave": "L3abc", "Lotes": "L3", "TransporteEntrada": "abc"},
+                {"EventoId": "E1", "Lote": "L1", "Transporte": "TR-1"},
+                {"EventoId": "E2", "Lote": "L2", "Transporte": "TR-2"},
+                {"EventoId": "E3", "Lote": "L3", "Transporte": "TR-1"},
             ]
         )
         reference = TableReference(
-            source_column="_Id",
-            target_table="Entrada de lotes",
-            target_column="TransporteEntrada",
-            label="Ver lotes da descarga",
+            source_column="TransporteId",
+            target_table="Eventos do Lote",
+            target_column="Transporte",
+            label="Ver eventos do transporte",
             reverse=True,
-            related_list_column="Related Lotes",
-            target_key_columns=("Chave", "Lotes", "_Id"),
+            target_key_columns=("EventoId",),
         )
         matched = service.find_related(
             reference,
-            {
-                "_Id": "abc",
-                "Related Lotes": "L1abc , L3abc",
-            },
+            {"TransporteId": "TR-1"},
         )
         self.assertEqual(len(matched), 2)
-        self.assertEqual({row["Chave"] for row in matched}, {"L1abc", "L3abc"})
+        self.assertEqual({row["EventoId"] for row in matched}, {"E1", "E3"})
 
-    def test_find_related_agendamentos_lotes_by_carregamento(self):
+    def test_find_related_transport_lotes_by_transportes_list(self):
         client = MagicMock()
         service = TerminalService(client)
         service._load_rows = MagicMock(
             return_value=[
-                {"Chave": "L1", "Lotes": "L1", "Carregamento": "AG-1"},
-                {"Chave": "L2", "Lotes": "L2", "Carregamento": "AG-2"},
-                {"Chave": "L3", "Lotes": "L3", "Carregamento": "AG-1"},
+                {"Lote": "L1", "Transportes": "TR-1, TR-9"},
+                {"Lote": "L2", "Transportes": "TR-2"},
+                {"Lote": "L3", "Transportes": "TR-9; TR-1"},
             ]
         )
-        reference = TableReference(
-            source_column="_Id",
-            target_table="Entrada de lotes",
-            target_column="Carregamento",
-            label="Ver lotes do transporte",
-            reverse=True,
-            related_list_column="Related Lotes",
-            target_key_columns=("Chave", "Lotes", "_Id"),
+        reference = next(
+            ref
+            for ref in references_for("Transportes")
+            if ref.target_table == "Lotes Operacionais" and ref.source_column == "TransporteId"
         )
         matched = service.find_related(
             reference,
-            {"_Id": "AG-1", "Related Lotes": ""},
+            {"TransporteId": "TR-1"},
             ensure_cache=False,
         )
         self.assertEqual(len(matched), 2)
-        self.assertEqual({row["Chave"] for row in matched}, {"L1", "L3"})
+        self.assertEqual({row["Lote"] for row in matched}, {"L1", "L3"})
 
-    def test_find_related_agendamentos_nfs_via_nfevigente(self):
-        client = MagicMock()
-        service = TerminalService(client)
-
-        def load_rows(table_name, limit=None, force_remote=False):
-            if table_name == "Entrada de lotes":
-                return [
-                    {
-                        "Chave": "L1",
-                        "Carregamento": "AG-1",
-                        "NFEVigente": "NF-ROW-1",
-                        "NF": "2049653",
-                    },
-                    {
-                        "Chave": "L2",
-                        "Carregamento": "AG-1",
-                        "NFEVigente": "NF-ROW-2",
-                        "NF": "2049654",
-                    },
-                    {
-                        "Chave": "L3",
-                        "Carregamento": "AG-9",
-                        "NFEVigente": "NF-ROW-9",
-                        "NF": "1",
-                    },
-                ]
-            if table_name == "Entradas":
-                return [
-                    {"Row Id": "NF-ROW-1", "NF": "2049653", "Carregamento": ""},
-                    {"Row Id": "NF-ROW-2", "NF": "2049654", "Carregamento": ""},
-                    {"Row Id": "NF-ROW-9", "NF": "1", "Carregamento": ""},
-                ]
-            return []
-
-        service._load_rows = MagicMock(side_effect=load_rows)
-        reference = TableReference(
-            source_column="_Id",
-            target_table="Entradas",
-            target_column="Carregamento",
-            label="Ver NFs do carregamento",
-            reverse=True,
-            related_list_column="Notas Fiscais",
-            target_key_columns=("Row Id", "Key", "_Id", "NF"),
-        )
-        matched = service.find_related(
-            reference,
-            {"_Id": "AG-1"},
-            ensure_cache=False,
-        )
-        self.assertEqual({row["NF"] for row in matched}, {"2049653", "2049654"})
-
-    def test_find_related_descarga_nfs_by_transporte_entrada_id_only(self):
+    def test_find_related_transport_invoices_by_transport_id(self):
         client = MagicMock()
         service = TerminalService(client)
         service._load_rows = MagicMock(
             return_value=[
-                {
-                    "Row Id": "NF1",
-                    "NF": "2067605",
-                    "Transporte de Entrada": "abc",
-                    "Transporte": "6102595677",
-                },
-                {
-                    "Row Id": "NF2",
-                    "NF": "999",
-                    "Transporte de Entrada": "other",
-                    "Transporte": "6102595677",
-                },
+                {"NotaFiscalId": "NF-1", "Numero": "2049653", "TransporteId": "TR-1"},
+                {"NotaFiscalId": "NF-2", "Numero": "2049654", "TransporteId": "TR-1"},
+                {"NotaFiscalId": "NF-9", "Numero": "1", "TransporteId": "TR-9"},
             ]
         )
-        reference = TableReference(
-            source_column="_Id",
-            target_table="Entradas",
-            target_column="Transporte de Entrada",
-            label="Ver NFs da descarga",
-            reverse=True,
-            related_list_column="Related Entradas",
-            target_key_columns=("Row Id", "Key", "_Id", "NF"),
+        reference = next(
+            ref
+            for ref in references_for("Transportes")
+            if ref.target_table == "Notas Fiscais Transporte"
         )
         matched = service.find_related(
             reference,
-            {"_Id": "abc", "Transporte": "6102595677"},
+            {"TransporteId": "TR-1"},
+            ensure_cache=False,
+        )
+        self.assertEqual({row["Numero"] for row in matched}, {"2049653", "2049654"})
+
+    def test_find_related_agendamento_events_by_agendamento_id(self):
+        client = MagicMock()
+        service = TerminalService(client)
+        service._load_rows = MagicMock(
+            return_value=[
+                {"AgendamentoEventoId": "EV-1", "AgendamentoId": "AG-1", "Tipo": "Criado"},
+                {"AgendamentoEventoId": "EV-2", "AgendamentoId": "AG-2", "Tipo": "Alterado"},
+            ]
+        )
+        reference = TableReference(
+            source_column="AgendamentoId",
+            target_table="AgendamentoEventos",
+            target_column="AgendamentoId",
+            label="Eventos de agendamento",
+            reverse=True,
+            target_key_columns=("AgendamentoEventoId",),
+        )
+        matched = service.find_related(
+            reference,
+            {"AgendamentoId": "AG-1"},
             ensure_cache=False,
         )
         self.assertEqual(len(matched), 1)
-        self.assertEqual(matched[0]["NF"], "2067605")
+        self.assertEqual(matched[0]["AgendamentoEventoId"], "EV-1")
 
     def test_find_related_base_lotes_by_transporte(self):
         client = MagicMock()
@@ -350,16 +371,16 @@ class TerminalServiceRelationTests(unittest.TestCase):
             {"_Id": "abc", "Transporte": "6102595677"},
             ensure_cache=False,
         )
-        self.assertEqual({row["Lote"] for row in matched}, {"0923", "0924"})
+        self.assertEqual({row["Lote"] for row in matched}, {"0923"})
 
     def test_prepare_new_row_generates_ids(self):
         client = MagicMock()
         service = TerminalService(client)
-        table = service.manifest.get_table("Entradas")
+        table = service.manifest.get_table("Notas Fiscais Transporte")
         self.assertIsNotNone(table)
-        payload = service.prepare_new_row("Entradas", {"NF": "123"})
-        self.assertTrue(payload.get("Row Id"))
-        self.assertEqual(payload["NF"], "123")
+        payload = service.prepare_new_row("Notas Fiscais Transporte", {"Numero": "123"})
+        self.assertTrue(payload.get("NotaFiscalId"))
+        self.assertEqual(payload["Numero"], "123")
 
     def test_transportes_related_matches_legacy_id(self):
         client = MagicMock()
@@ -414,14 +435,12 @@ class TerminalServiceRelationTests(unittest.TestCase):
         self.assertEqual(row["TransporteId"], "TRN-1")
         self.assertEqual(row["__display__Destino"], "Cliente destino")
 
-    def test_transport_photos_merge_canonical_and_legacy(self):
+    def test_transport_photos_use_neon_table(self):
         service = TerminalService(MagicMock())
 
         def load_rows(table_name, limit=None, force_remote=False):
             if table_name == "Fotos Transporte":
                 return [{"FotoId": "F1", "TransporteId": "TRN-1", "Imagem": "a.jpg"}]
-            if table_name == "Registros Fotográficos Carregamentos":
-                return [{"Row Id": "F2", "Carregamento": "LEG-1", "Imagem": "b.jpg"}]
             return []
 
         service._load_rows = MagicMock(side_effect=load_rows)
@@ -432,37 +451,23 @@ class TerminalServiceRelationTests(unittest.TestCase):
         )
         rows = service.find_related(
             reference,
-            {"TransporteId": "TRN-1", "IdLegado": "LEG-1"},
+            {"TransporteId": "TRN-1"},
         )
-        self.assertEqual({row["FotoId"] for row in rows}, {"F1", "F2"})
+        self.assertEqual({row["FotoId"] for row in rows}, {"F1"})
 
-    def test_transport_invoices_include_legacy_invoice_linked_by_lot(self):
+    def test_transport_invoices_use_neon_invoice_table(self):
         service = TerminalService(MagicMock())
-
-        def load_rows(table_name, limit=None, force_remote=False):
-            if table_name == "Notas Fiscais Transporte":
-                return []
-            if table_name == "Entrada de lotes":
-                return [
-                    {
-                        "Carregamento": "LEG-1",
-                        "Lotes": "LOT-1",
-                        "NFEVigente": "NF-ROW-1",
-                        "NF": "2051654",
-                    }
-                ]
-            if table_name == "Entradas":
-                return [
-                    {
-                        "Row Id": "NF-ROW-1",
-                        "NF": "2051654",
-                        "Nome Cliente": "CLIENTE TESTE",
-                        "Peso Nf-e": "16580",
-                    }
-                ]
-            return []
-
-        service._load_rows = MagicMock(side_effect=load_rows)
+        service._load_rows = MagicMock(
+            return_value=[
+                {
+                    "NotaFiscalId": "NF-ROW-1",
+                    "TransporteId": "TRN-1",
+                    "Numero": "2051654",
+                    "DestinatarioNome": "CLIENTE TESTE",
+                    "PesoBruto": "16580",
+                }
+            ]
+        )
         reference = next(
             ref
             for ref in references_for("Transportes")
@@ -470,11 +475,178 @@ class TerminalServiceRelationTests(unittest.TestCase):
         )
         rows = service.find_related(
             reference,
-            {"TransporteId": "TRN-1", "IdLegado": "LEG-1"},
+            {"TransporteId": "TRN-1"},
         )
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["Numero"], "2051654")
         self.assertEqual(rows[0]["DestinatarioNome"], "CLIENTE TESTE")
+
+    def test_estoque_atual_children_refs(self):
+        refs = references_for("Estoque Atual")
+        by_label = {ref.label: ref for ref in refs}
+        self.assertIn("Abrir transporte", by_label)
+        self.assertIn("Eventos do lote", by_label)
+        self.assertIn("Notas fiscais do lote", by_label)
+        self.assertIn("Anomalias", by_label)
+        self.assertNotIn("Lotes da NF", by_label)
+
+        invoices = by_label["Notas fiscais do lote"]
+        self.assertEqual(invoices.target_table, "Notas Fiscais Transporte")
+        self.assertTrue(invoices.resolve_lote_invoices)
+
+        anomalias = by_label["Anomalias"]
+        self.assertEqual(anomalias.target_table, "Eventos do Lote")
+        self.assertEqual(anomalias.event_tipos, ("anomalia", "avaria"))
+
+        eventos = by_label["Eventos do lote"]
+        self.assertEqual(eventos.target_table, "Eventos do Lote")
+        self.assertEqual(eventos.event_tipos, ())
+
+    def test_find_related_lote_invoices_via_xml_consulta(self):
+        service = TerminalService(MagicMock())
+
+        def load_rows(table_name, limit=None, force_remote=False):
+            del limit, force_remote
+            if table_name == "Notas Fiscais do Lote":
+                return [
+                    {
+                        "LoteNotaFiscalId": "LNF-1",
+                        "Lote": "O823705035",
+                        "NF": "2051654",
+                        "NotaFiscalId": "NF-ROW-1",
+                    },
+                    {
+                        "LoteNotaFiscalId": "LNF-9",
+                        "Lote": "OUTRO",
+                        "NF": "999",
+                        "NotaFiscalId": "NF-ROW-9",
+                    },
+                ]
+            if table_name == "Notas Fiscais Transporte":
+                return [
+                    {
+                        "NotaFiscalId": "NF-ROW-1",
+                        "Numero": "2051654",
+                        "ChaveAcesso": "CHAVE-1",
+                        "XMLStatus": "OK",
+                        "TransporteId": "TR-1",
+                    },
+                    {
+                        "NotaFiscalId": "NF-ROW-9",
+                        "Numero": "999",
+                        "ChaveAcesso": "CHAVE-9",
+                        "XMLStatus": "OK",
+                        "TransporteId": "TR-9",
+                    },
+                ]
+            return []
+
+        service._load_rows = MagicMock(side_effect=load_rows)
+        reference = next(
+            ref
+            for ref in references_for("Estoque Atual")
+            if ref.label == "Notas fiscais do lote"
+        )
+        rows = service.find_related(
+            reference,
+            {"Lote": "O823705035", "NF": "2051654"},
+            ensure_cache=False,
+        )
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["NotaFiscalId"], "NF-ROW-1")
+        self.assertEqual(rows[0]["Numero"], "2051654")
+
+    def test_find_related_anomalias_filters_event_tipo(self):
+        service = TerminalService(MagicMock())
+        service._load_rows = MagicMock(
+            return_value=[
+                {
+                    "EventoId": "E1",
+                    "Lote": "O823705035",
+                    "Tipo Evento": "Anomalia",
+                    "Status": "Aberta",
+                },
+                {
+                    "EventoId": "E2",
+                    "Lote": "O823705035",
+                    "Tipo Evento": "Entrada",
+                    "Status": "OK",
+                },
+                {
+                    "EventoId": "E3",
+                    "Lote": "O823705035",
+                    "TipoEvento": "Avaria",
+                    "Status": "Aberta",
+                },
+                {
+                    "EventoId": "E9",
+                    "Lote": "OUTRO",
+                    "Tipo Evento": "Anomalia",
+                    "Status": "Aberta",
+                },
+            ]
+        )
+        reference = next(
+            ref for ref in references_for("Estoque Atual") if ref.label == "Anomalias"
+        )
+        rows = service.find_related(
+            reference,
+            {"Lote": "O823705035"},
+            ensure_cache=False,
+        )
+        self.assertEqual({row["EventoId"] for row in rows}, {"E1", "E3"})
+
+    def test_find_related_uses_keyed_cache_without_full_load(self):
+        database = MemoryDatabase()
+        cache = AppSheetCacheRepository(database)
+        cache.replace_table(
+            "Eventos do Lote",
+            [
+                {"EventoId": "E1", "Lote": "L1", "Transporte": "TR-1"},
+                {"EventoId": "E2", "Lote": "L2", "Transporte": "TR-2"},
+                {"EventoId": "E3", "Lote": "L3", "Transporte": "TR-1"},
+            ],
+        )
+        service = TerminalService(MagicMock(), cache=cache)
+        service._load_rows = MagicMock(
+            side_effect=AssertionError("full-table load should not run")
+        )
+        reference = TableReference(
+            source_column="TransporteId",
+            target_table="Eventos do Lote",
+            target_column="Transporte",
+            label="Ver eventos do transporte",
+            reverse=True,
+            target_key_columns=("EventoId",),
+        )
+        matched = service.find_related(reference, {"TransporteId": "TR-1"})
+        self.assertEqual({row["EventoId"] for row in matched}, {"E1", "E3"})
+        service._load_rows.assert_not_called()
+        database.close()
+
+    def test_reference_labels_fetch_only_requested_keys(self):
+        database = MemoryDatabase()
+        cache = AppSheetCacheRepository(database)
+        cache.replace_table(
+            "Clientes",
+            [
+                {"CNPJ": "111", "CLIENTE": "Alpha"},
+                {"CNPJ": "222", "CLIENTE": "Beta"},
+                {"CNPJ": "333", "CLIENTE": "Gamma"},
+            ],
+        )
+        service = TerminalService(MagicMock(), cache=cache)
+        cache.list_rows = MagicMock(
+            side_effect=AssertionError("full ref table load should not run")
+        )
+        # Coluna Ref tipica em Transportes/Destino aponta para Clientes.
+        # Enrich direto via lookup com chaves da pagina.
+        lookup = service._reference_lookup("Clientes", "CNPJ", keys=["111", "333"])
+        self.assertEqual(lookup["111"], "Alpha")
+        self.assertEqual(lookup["333"], "Gamma")
+        self.assertNotIn("222", lookup)
+        cache.list_rows.assert_not_called()
+        database.close()
 
 
 if __name__ == "__main__":

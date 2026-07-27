@@ -1,23 +1,15 @@
-"""Colunas de exibição, filtros e referências entre tabelas do Terminal."""
+﻿"""Column display, filters and active table references for the Expedire Terminal."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
 from app.services.appsheet.checklists_operacionais import OPERATIONAL_CHECKLIST_SPECS
-from app.services.equipment_governance_service import FORKLIFT_CHECKLIST_ITEMS
 
 
 @dataclass(slots=True, frozen=True)
 class TableReference:
-    """Vínculo AppSheet: coluna local → tabela destino / coluna chave.
-
-    Para listas Related (REF_ROWS):
-    - reverse=True
-    - source_column = chave da linha atual (_Id / Row Id)
-    - target_column = coluna Ref na tabela filha
-    - related_list_column = EnumList virtual já materializada (ex.: Related Lotes)
-    """
+    """Reference between active Terminal tables."""
 
     source_column: str
     target_table: str
@@ -26,9 +18,14 @@ class TableReference:
     reverse: bool = False
     related_list_column: str | None = None
     target_key_columns: tuple[str, ...] = ()
+    # Filtro opcional de Tipo Evento (ex.: anomalia/avaria na aba Anomalias).
+    event_tipos: tuple[str, ...] = ()
+    # Resolver especial: lotes → vinculo Notas Fiscais do Lote → consulta XML.
+    resolve_lote_invoices: bool = False
+    # Resolver especial: lote operacional → Transportes via junção M:N.
+    resolve_lote_transports: bool = False
 
 
-# Colunas ocultas em todas as tabelas (ruído / internos / Related virtual)
 GLOBAL_HIDDEN_PREFIXES = (
     "Related ",
     "CampoLivre",
@@ -55,1072 +52,369 @@ GLOBAL_HIDDEN_EXACT = frozenset(
     }
 )
 
-# Visões enxutas por tabela (ordem = ordem na grade)
 DISPLAY_COLUMNS: dict[str, tuple[str, ...]] = {
     "Transportes": (
-        "TipoOperacao", "NumeroTransporte", "Status", "DataPrevista",
-        "DataAgendamento", "Transportadora", "MotoristaId", "VeiculoCavaloId",
-        "VeiculoCarreta1Id", "Destino", "PesoPrevisto", "Volumes",
+        "TipoOperacao", "NumeroTransporte", "Status", "Transportadora",
+        "Destino", "Cor Etiqueta Marcação",
+        "PesoPrevisto", "Volumes",
     ),
-    "Coletas": (
-        "TipoEvento", "Lote", "LeituraEtiqueta", "Peso", "TransporteId",
-        "DataHora", "EnderecoOrigem", "EnderecoDestino", "OperadorId", "Status",
+    "Transportes Terminal": (
+        "Transporte", "Operacoes", "Status Transporte", "Data Prevista",
+        "Motorista", "Transportadora", "Cavalo", "Carreta", "Destino",
+        "Qtd Lotes", "Qtd NFs", "Qtd Saidas",
     ),
-    "Veiculos": (
-        "TipoVeiculo", "Placa", "Renavam", "Chassi", "Marca", "Modelo",
-        "AnoFabricacao", "TaraKg", "PBTKg", "TipoCarroceria",
-        "ProprietarioNome", "DUTNumero", "DUTDataEmissao", "Status",
+    "Agendamentos": (
+        "AgendamentoId", "TransporteId", "JanelaId", "TipoOperacao", "Status",
+        "DataAgendada", "InicioPrevisto", "FimPrevisto", "ResponsavelAgendamentoId",
+        "Observacoes",
+    ),
+    "AgendamentoEventos": (
+        "TipoEvento", "DataHora", "ResponsavelId", "StatusAnterior",
+        "StatusNovo", "Observacoes",
     ),
     "Notas Fiscais Transporte": (
         "Numero", "Serie", "ChaveAcesso", "TransporteId", "DataEmissao",
         "EmitenteNome", "DestinatarioNome", "ValorTotal", "PesoBruto", "Volumes",
         "XMLStatus", "Status",
     ),
-    "Fotos Transporte": (
-        "Imagem", "Tipo", "Descricao", "DataHora", "UsuarioId",
-    ),
-    "Operadores Ativos": (
-        "Nome", "CPF", "Email", "Celular", "Funcao", "VencimentoCNH", "Ativo",
-    ),
-    "Transportes SIGOT": (
-        "Transporte",
-        "Operacoes",
-        "Status Transporte",
-        "Data Prevista",
-        "Motorista",
-        "Transportadora",
-        "Cavalo",
-        "Carreta",
-        "Destino",
-        "Qtd Lotes",
-        "Qtd NFs",
-        "Qtd Saidas",
-    ),
-    "Homologacoes": (
-        "EquipamentoId",
-        "DataSubmissao",
-        "EstadoDecisao",
-        "Responsavel",
-        "DataAprovacao",
-        "Validade",
-        "Status",
-    ),
-    "Checklists Empilhadeiras": (
-        "EquipamentoId",
-        "DataHora",
-        "Filial",
-        "Operador",
-        "ResultadoGeral",
-        "Responsavel",
-        "PDFArquivo",
-    ),
-    **{
-        spec.table_name: (
-            "TransporteId",
-            "DataHora",
-            "Responsavel",
-            "Motorista",
-            "PlacaCavalo",
-            "PlacaCarreta",
-            "ResultadoGeral",
-            "Pendencias",
-            "PDFArquivo",
-            "Status",
-        )
-        for spec in OPERATIONAL_CHECKLIST_SPECS
-    },
-    "Pecas Criticas": (
-        "EquipamentoId",
-        "CodigoPeca",
-        "Descricao",
-        "Criticidade",
-        "EstoqueAtual",
-        "EstoqueMinimo",
-        "PontoReposicao",
-        "Fornecedor",
-        "Status",
-    ),
-    "Requisitos AMB2026 SIGOT": (
-        "RequisitoId",
-        "Categoria",
-        "Status Cliente",
-        "Prioridade",
-        "Descricao",
-        "Acao SIGOT",
-    ),
-    "Agendamentos": (
-        "Data/Hora",
-        "Transporte",
-        "Status",
-        "Nome Motorista",
-        "Transportadora",
-        "Tipo da carreta",
-        "Modelo",
-        "Operador",
-        "Cor",
-    ),
-    "Descarga": (
-        "CampoLivre2",
-        "Transporte",
-        "Status do transporte",
-        "Nome Motorista",
-        "Transportadora",
-        "Tipo da carreta",
-        "Operador",
-        "Hora Chegada",
-        "CampoLivre3",
-    ),
-    "Entradas": (
-        "NF",
-        "Código",
-        "Nome Cliente",
+    "Base de Lotes": (
+        "Lote", "Número NF", "Material", "Desc.Material", "Peso Corrigido",
+        "Peso Expedido", "Transporte", "Placa Veículo", "Tipo NF", "Bloqueado",
         "Cliente",
-        "Data Recepção",
-        "Data de Expedição",
-        "Status",
-        "Status NF",
-        "Volumes",
-        "Peso Nf-e",
-        "Transporte",
     ),
-    "Entrada de lotes": (
-        "Lotes",
-        "NF",
-        "SapRef",
-        "LeituraBobina",
-        "PesoLote",
-        "Status",
-        "DataDeRecebimento",
-        "TransporteEntrada",
-        "Localizacao",
-        "Avariado",
-        "MotivosAnomalias",
+    "Eventos do Lote": (
+        "EventoId", "Lote", "TipoEvento", "Tipo Evento", "DataHora", "Transporte",
+        "NF", "Peso", "PesoExpedido", "Localizacao", "CodigoEtiqueta", "Origem", "Status",
     ),
-    "Coleta Saída": (
-        "Chave",
-        "Lotes",
-        "Leitura",
-        "Peso Lote",
-        "Data de expedição",
-        "Transporte",
-    ),
-    "Coleta Saída Enxuta": (
-        "Lote",
-        "NF",
-        "Nome Cliente",
-        "Produto",
-        "Material",
-        "Peso",
-        "Transporte Saida",
-        "Data Expedicao",
-        "Status",
-        "Localizacao Origem",
-    ),
-    "Imagens": ("Lote", "Data", "Status", "Imagem"),
-    "Avarias": (
-        "Lotes",
-        "Tipo de Avaria",
-        "Status",
-        "Data",
-        "Obs",
-        "Leitura Bobina",
-    ),
-    "Fila": (
-        "Transporte",
-        "Status",
-        "Nome Motorista",
-        "Motorista",
-        "Cavalo",
-        "Carreta",
-        "Destino",
-        "Localização inicial",
-        "Data/Hora Disponibilidade",
-    ),
-    "Gestão de Janelas": (
-        "Dia",
-        "Janelas Dia",
-        "Disponivel?",
-        "Janela Reservada",
-        "Operação Reserva",
-        "Motivo Bloqueio",
-    ),
-    "Janelas de carregamento": (
-        "Data / Hora",
-        "Dia",
-        "Hora",
-        "Status",
-        "Disponivel?",
-        "Agendada?",
-        "Tipo de Veículo",
-        "Operação Agendamento",
-        "Motivo Bloqueio",
-    ),
-    "Janelas de Descarga": ("Data / Hora", "Dia", "Hora", "Disponivel?"),
-    "Movimentações Internas": ("Motorista", "Quantidade Movimentada", "Row ID"),
-    "Inventários Rotativos": (
-        "Inventário",
-        "Data de Início",
-        "Data de Término",
-        "Volumes",
-        "Row ID",
-    ),
-    "Controle de Inventários": ("Inventário", "Data", "Status", "Chave"),
-    "Prioridades Materiais": (
-        "Programação",
-        "Material",
-        "Prioridade",
-        "Status",
-        "Status Fiscal",
-        "Quantidade Solicitada",
-        "Quantidade em estoque",
-        "Quantidade Separada",
-        "Data Prevista",
-    ),
-    "Produtos": ("Material", "Descrição", "Cliente", "Aço", "Bitola", "GV", "NQ"),
-    "Motoristas": (
-        "Nome",
-        "CPF",
-        "CNH",
-        "Empresa",
-        "Situação Motorista",
-        "Vencimento CNH",
-        "Vencimento credencial",
-    ),
-    "Carretas": ("Carreta", "Carreta 2", "Empresa", "Modelo", "Classe Veículo", "Status", "Tara"),
-    "Cavalos": ("Cavalo", "Empresa", "Status", "Situação", "Renavam", "Tara", "Vencimentos"),
-    "Transportadores": ("Nome", "CNPJ26", "Email", "Mun", "UF", "IE"),
-    "Clientes": ("CLIENTE", "CNPJ", "Cidade", "UF", "Endereço", "CEP"),
-    "Users": (
-        "Nome",
-        "Email",
-        "Usuário",
-        "Função",
-        "Filial",
-        "CPF",
-        "Celular",
-        "Data de admissão",
-        "Vencimento CNH",
-    ),
-    "Tomadores": ("code", "document", "name", "address_city", "address_state"),
     "Estoque Atual": (
         "Lote",
         "NF",
         "Nome Cliente",
-        "Produto",
         "Material",
-        "Peso Atual",
+        "Descricao Material",
+        "Status Fiscal",
         "Status Operacional",
+        "Peso Atual",
+        "Peso Recebido",
+        "Peso Expedido",
         "Localizacao Atual",
-        "Carregamento",
-        "Transporte Entrada",
+        "Data Recebimento",
+        "Data Expedicao",
+        "Ultimo Evento",
+    ),
+    "Fotos Transporte": ("Imagem", "Tipo", "Descricao", "DataHora", "UsuarioId"),
+    "Veiculos": (
+        "TipoVeiculo", "Placa", "Renavam", "Chassi", "Marca", "Modelo",
+        "AnoFabricacao", "TaraKg", "PBTKg", "TipoCarroceria", "Status",
+    ),
+    "Operadores Ativos": ("Nome", "CPF", "Email", "Celular", "Funcao", "VencimentoCNH", "Ativo"),
+    "Notas Fiscais": (
+        "NotaFiscalId", "NF", "Serie", "ChaveAcesso", "NomeCliente",
+        "DataEmissao", "TipoNota", "StatusFiscal", "PesoVinculado", "Origem",
+    ),
+    "Lotes Operacionais": (
+        "Lote", "Material", "DescricaoMaterial", "PesoAtual",
+        "NFAtual", "DataNFAtual", "StatusFiscal", "StatusOperacional",
+        "TemEntrada", "MaterialEmTransito", "NumeroTransporteSap",
+    ),
+    "Transportes do Lote": (
+        "Lote",
+        "Material",
+        "DescricaoMaterial",
+        "Cliente",
+        "NomeCliente",
+        "NotaFiscal",
+        "NFAtual",
+        "Peso",
+        "PesoAtual",
+        "Localizacao",
+        "LocalizacaoAtual",
+        "StatusOperacional",
+        "StatusFiscal",
+        "TipoOperacao",
+        "TipoVinculo",
+        "NumeroTransporte",
+        "DataVinculo",
+    ),
+    "Notas Fiscais do Lote": (
+        "LoteNotaFiscalId",
+        "NotaFiscalId",
+        "LoteId",
+    ),
+    "Imagens": (
+        "Imagem", "TipoEvento", "TipoAnomalia", "Lote", "EventoId", "Descricao",
+        "DataHora", "DataResolucao",
+    ),
+    "Homologacao Expedire": ("ItemId", "Frente", "Status", "Evidencia", "Pendencia", "Prioridade"),
+    "Requisitos AMB2026 Expedire": (
+        "RequisitoId", "Categoria", "Status Cliente", "Prioridade", "Descricao", "Acao Expedire",
+    ),
+    "Checklist Normalizado": (
+        "ChecklistId", "Transporte", "Tipo Checklist", "Data", "Responsavel",
+        "Status", "Resultado", "Pendencias",
+    ),
+    "Programações": (
+        "Nome Cliente",
+        "Cliente",
+        "Data de Carregamento",
+        "Status Execução",
+        "Quantidade Total",
+        "Total Separado",
+        "Total Expedido",
+    ),
+    "Prioridades Materiais": (
+        "Programação",
+        "Material",
+        "Info1",
+        "Status Execução",
+        "Status Fiscal",
+        "Quantidade Solicitada",
+        "Quantidade Separada",
+        "Quantidade Expedida",
+    ),
+    "Produtos": (
+        "Material",
+        "Descrição",
+        "Cliente",
+        "Aço",
+        "Bitola",
+        "GV",
+        "NQ",
+    ),
+}
+
+DISPLAY_COLUMNS.update(
+    {
+        spec.table_name: (
+            "TransporteId", "DataHora", "Responsavel", "Motorista", "PlacaCavalo",
+            "PlacaCarreta", "ResultadoGeral", "Pendencias", "PDFArquivo", "Status",
+        )
+        for spec in OPERATIONAL_CHECKLIST_SPECS
+    }
+)
+
+TABLE_REFERENCES: dict[str, tuple[TableReference, ...]] = {
+    "Transportes": (
+        TableReference("TransporteId", "Agendamentos", "TransporteId", "Agendamentos", True, target_key_columns=("AgendamentoId",)),
+        TableReference("TransporteId", "AgendamentoEventos", "TransporteId", "Eventos de agendamento", True, target_key_columns=("AgendamentoEventoId",)),
+        TableReference("TransporteId", "TransporteMotoristas", "TransporteId", "Historico de motoristas", True, target_key_columns=("TransporteMotoristaId",)),
+        TableReference("TransporteId", "TransporteVeiculos", "TransporteId", "Historico de veiculos", True, target_key_columns=("TransporteVeiculoId",)),
+        TableReference("TransporteId", "Notas Fiscais Transporte", "TransporteId", "Ver notas fiscais", True, target_key_columns=("NotaFiscalId", "ChaveAcesso", "Numero")),
+        TableReference("TransporteId", "Lotes Operacionais", "Transportes", "Lotes do transporte", True, target_key_columns=("Lote", "LoteId")),
+        TableReference("TransporteId", "Eventos do Lote", "Transporte", "Eventos dos lotes", True, target_key_columns=("EventoId",)),
+        TableReference("TransporteId", "Fotos Transporte", "TransporteId", "Registros fotograficos", True, target_key_columns=("FotoId", "Row Id", "_Id")),
+        *(TableReference("TransporteId", spec.table_name, "TransporteId", spec.label, True, target_key_columns=(spec.key_column,)) for spec in OPERATIONAL_CHECKLIST_SPECS),
+    ),
+    "Agendamentos": (
+        TableReference("AgendamentoId", "AgendamentoEventos", "AgendamentoId", "Eventos operacionais", True, target_key_columns=("AgendamentoEventoId",)),
+        TableReference("TransporteId", "Transportes", "TransporteId", "Abrir transporte"),
+        TableReference("TransporteId", "Lotes Operacionais", "TransporteId", "Lotes do transporte", True, target_key_columns=("Lote", "LoteId")),
+        TableReference("TransporteId", "Eventos do Lote", "Transporte", "Eventos dos lotes", True, target_key_columns=("EventoId",)),
+        *(TableReference("TransporteId", spec.table_name, "TransporteId", spec.label, True, target_key_columns=(spec.key_column,)) for spec in OPERATIONAL_CHECKLIST_SPECS),
+    ),
+    "AgendamentoEventos": (
+        TableReference("AgendamentoId", "Agendamentos", "AgendamentoId", "Abrir agendamento"),
+        TableReference("TransporteId", "Transportes", "TransporteId", "Abrir transporte"),
+    ),
+    "Notas Fiscais Transporte": (
+        TableReference("TransporteId", "Transportes", "TransporteId", "Abrir transporte"),
+        TableReference("Numero", "Notas Fiscais do Lote", "NF", "Ver lotes da NF", True, target_key_columns=("LoteNotaFiscalId", "Lote")),
+    ),
+    "Programações": (
+        TableReference("Chave", "Prioridades Materiais", "Programação", "Materiais solicitados", True, related_list_column="Related Prioridades Materiais", target_key_columns=("Chave",)),
+        TableReference("Chave", "Transportes", "Observacoes", "Transportes", True, target_key_columns=("TransporteId",)),
+        TableReference("Chave", "Agendamentos", "Programação", "Agendamentos", True, related_list_column="Related Agendamentos", target_key_columns=("AgendamentoId", "TransporteId")),
+    ),
+    "Eventos do Lote": (
+        TableReference("SapRef", "Lotes Operacionais", "Lote", "Abrir lote operacional"),
+        TableReference("Lote", "Lotes Operacionais", "Lote", "Abrir lote por numero"),
+        TableReference("EventoId", "Imagens", "EventoId", "Imagens", True, target_key_columns=("ImagemAnomaliaId",)),
+    ),
+    "Notas Fiscais": (
+        TableReference("NotaFiscalId", "Notas Fiscais do Lote", "NotaFiscalId", "Ver lotes da NF", True, target_key_columns=("LoteNotaFiscalId",)),
+    ),
+    "Lotes Operacionais": (
+        TableReference("NotaFiscalAtualId", "Notas Fiscais", "NotaFiscalId", "Abrir NF atual"),
+        TableReference(
+            "Lote",
+            "Transportes",
+            "TransporteId",
+            "Abrir transporte",
+            True,
+            target_key_columns=("TransporteId", "NumeroTransporte"),
+            resolve_lote_transports=True,
+        ),
+        TableReference(
+            "Lote",
+            "Notas Fiscais Transporte",
+            "Lote",
+            "Ver NFs do lote",
+            True,
+            target_key_columns=("NotaFiscalId", "ChaveAcesso", "Numero"),
+            resolve_lote_invoices=True,
+        ),
+        TableReference(
+            "Lote",
+            "Eventos do Lote",
+            "Lote",
+            "Ver anomalias",
+            True,
+            target_key_columns=("EventoId",),
+            event_tipos=("anomalia", "avaria"),
+        ),
+        TableReference(
+            "Lote",
+            "Eventos do Lote",
+            "Lote",
+            "Ver reclassificacoes",
+            True,
+            target_key_columns=("EventoId",),
+            event_tipos=("reclassificacao",),
+        ),
+        TableReference("Lote", "Imagens", "Lote", "Imagens", True, target_key_columns=("ImagemAnomaliaId",)),
+        TableReference("Lote", "Eventos do Lote", "Lote", "Ver eventos do lote", True, target_key_columns=("EventoId",)),
+    ),
+    "Estoque Atual": (
+        TableReference(
+            "Lote",
+            "Transportes",
+            "TransporteId",
+            "Abrir transporte",
+            True,
+            target_key_columns=("TransporteId", "NumeroTransporte"),
+            resolve_lote_transports=True,
+        ),
+        TableReference("Lote", "Eventos do Lote", "Lote", "Eventos do lote", True, target_key_columns=("EventoId",)),
+        TableReference(
+            "Lote",
+            "Notas Fiscais Transporte",
+            "Lote",
+            "Notas fiscais do lote",
+            True,
+            target_key_columns=("NotaFiscalId", "ChaveAcesso", "Numero"),
+            resolve_lote_invoices=True,
+        ),
+        TableReference(
+            "Lote",
+            "Eventos do Lote",
+            "Lote",
+            "Anomalias",
+            True,
+            target_key_columns=("EventoId",),
+            event_tipos=("anomalia", "avaria"),
+        ),
+        TableReference("Lote", "Imagens", "Lote", "Imagens", True, target_key_columns=("ImagemAnomaliaId",)),
+        TableReference("Lote", "Lotes Operacionais", "Lote", "Lote operacional"),
+        TableReference("SapRef", "Lotes Operacionais", "Lote", "Abrir por SapRef"),
+    ),
+    "Notas Fiscais do Lote": (
+        TableReference("Lote", "Lotes Operacionais", "Lote", "Abrir lote"),
+        TableReference("NotaFiscalId", "Notas Fiscais", "NotaFiscalId", "Abrir nota fiscal"),
+    ),
+    "Transportes do Lote": (
+        TableReference("Lote", "Lotes Operacionais", "Lote", "Abrir lote"),
+        TableReference("TransporteId", "Transportes", "TransporteId", "Abrir transporte"),
+    ),
+    "Imagens": (
+        TableReference("EventoId", "Eventos do Lote", "EventoId", "Abrir evento"),
+        TableReference("SapRef", "Lotes Operacionais", "Lote", "Abrir lote operacional"),
+        TableReference("Lote", "Lotes Operacionais", "Lote", "Abrir lote por numero"),
+    ),
+    "Romaneio": (TableReference("Transporte", "Transportes", "TransporteId", "Abrir transporte"),),
+    "XML Notas Fiscais": (TableReference("Transporte", "Transportes", "TransporteId", "Abrir transporte"),),
+}
+
+FILTER_COLUMNS: dict[str, tuple[str, ...]] = {
+    "Transportes": ("TipoOperacao", "Status", "Transportadora", "MotoristaId", "Destino"),
+    "Transportes Terminal": ("Status Transporte", "Operacoes", "Transportadora", "Destino"),
+    "Agendamentos": ("Status", "Modelo", "Cor", "Tipo", "Transportadora", "Destino"),
+    "Eventos do Lote": ("TipoEvento", "Tipo Evento", "Origem", "Status", "Transporte", "Lote"),
+    "Estoque Atual": (
+        "Status Fiscal",
+        "Status Operacional",
+        "Nome Cliente",
+        "Material",
+        "NF",
+    ),
+    "Base de Lotes": ("Cliente", "Material", "Tipo NF", "Bloqueado"),
+    "Requisitos AMB2026 Expedire": ("Status Cliente", "Prioridade", "Categoria"),
+    "Homologacao Expedire": ("Status", "Prioridade", "Frente"),
+    "Checklist Normalizado": ("Tipo Checklist", "Status", "Resultado", "Responsavel"),
+}
+FILTER_COLUMNS.update({spec.table_name: ("ResultadoGeral", "Status", "Responsavel", "TransporteId") for spec in OPERATIONAL_CHECKLIST_SPECS})
+
+FORM_COLUMNS: dict[str, tuple[str, ...]] = {
+    "Prioridades Materiais": (
+        "Material",
+        "Info1",
+        "Quantidade em estoque",
+        "Quantidade Solicitada",
+    ),
+    "Programações": (
+        "Cliente",
+        "Nome Cliente",
+        "Data de Carregamento",
+        "Quantidade Total",
     ),
     "Eventos do Lote": (
         "Lote",
         "Tipo Evento",
         "Data Evento",
-        "Status",
-        "Origem",
-        "Transporte",
         "Localizacao",
         "Peso",
         "Observacao",
-    ),
-    "Base de Lotes": ("Lote", "Status", "Produto", "Localização", "Peso"),
-    "XML Notas Fiscais": ("Row Id", "Transporte"),
-}
-
-# Referências AppSheet (Ref / reverse Related via REF_ROWS do AppDef)
-TABLE_REFERENCES: dict[str, tuple[TableReference, ...]] = {
-    "Transportes": (
-        TableReference(
-            source_column="TransporteId",
-            target_table="Notas Fiscais Transporte",
-            target_column="TransporteId",
-            label="Ver notas fiscais",
-            reverse=True,
-            target_key_columns=("NotaFiscalId", "ChaveAcesso", "Numero"),
-        ),
-        TableReference(
-            source_column="TransporteId",
-            target_table="Coletas",
-            target_column="TransporteId",
-            label="Ver coletas",
-            reverse=True,
-            target_key_columns=("ColetaId", "Lote"),
-        ),
-        TableReference(
-            source_column="NumeroTransporte",
-            target_table="Base de Lotes",
-            target_column="Transporte",
-            label="Lotes SAP",
-            reverse=True,
-            target_key_columns=("Row Id", "Lote"),
-        ),
-        TableReference(
-            source_column="TransporteId",
-            target_table="Entrada de lotes",
-            target_column="Carregamento",
-            label="Lotes definidos",
-            reverse=True,
-            target_key_columns=("Chave", "Lotes", "_Id"),
-        ),
-        TableReference(
-            source_column="TransporteId",
-            target_table="Fotos Transporte",
-            target_column="TransporteId",
-            label="Registros fotográficos",
-            reverse=True,
-            target_key_columns=("FotoId", "Row Id", "_Id"),
-        ),
-        *(
-            TableReference(
-                source_column="TransporteId",
-                target_table=spec.table_name,
-                target_column="TransporteId",
-                label=spec.label,
-                reverse=True,
-                target_key_columns=(spec.key_column,),
-            )
-            for spec in OPERATIONAL_CHECKLIST_SPECS
-        ),
-    ),
-    "Coletas": (
-        TableReference(
-            source_column="TransporteId",
-            target_table="Transportes",
-            target_column="TransporteId",
-            label="Abrir transporte",
-        ),
-    ),
-    "Notas Fiscais Transporte": (
-        TableReference(
-            source_column="TransporteId",
-            target_table="Transportes",
-            target_column="TransporteId",
-            label="Abrir transporte",
-        ),
-    ),
-    "Entradas": (
-        TableReference(
-            source_column="Row Id",
-            target_table="Entrada de lotes",
-            target_column="NFEVigente",
-            label="Ver lotes desta NF",
-            reverse=True,
-            related_list_column="Related Entrada de lotes",
-            target_key_columns=("Chave", "Lotes", "_Id"),
-        ),
-        TableReference(
-            source_column="Key",
-            target_table="Entrada de lotes",
-            target_column="NFEVigente",
-            label="Ver lotes (chave NF-e)",
-            reverse=True,
-            target_key_columns=("Chave", "Lotes", "_Id"),
-        ),
-        TableReference(
-            source_column="NF",
-            target_table="Entrada de lotes",
-            target_column="NF",
-            label="Ver lotes pelo número NF",
-            reverse=True,
-            target_key_columns=("Chave", "Lotes"),
-        ),
-        TableReference(
-            source_column="Transporte de Entrada",
-            target_table="Descarga",
-            target_column="_Id",
-            label="Ver descarga",
-        ),
-        TableReference(
-            source_column="Carregamento",
-            target_table="Agendamentos",
-            target_column="_Id",
-            label="Ver carregamento",
-        ),
-    ),
-    "Entrada de lotes": (
-        TableReference(
-            source_column="EndPatio",
-            target_table="Localização",
-            target_column="Chave",
-            label="Abrir localização",
-        ),
-        TableReference(
-            source_column="Cliente",
-            target_table="Clientes",
-            target_column="CNPJ",
-            label="Abrir cliente",
-        ),
-        TableReference(
-            source_column="SapRef",
-            target_table="Base de Lotes",
-            target_column="Row Id",
-            label="Abrir SAP do lote",
-        ),
-        TableReference(
-            source_column="NFEVigente",
-            target_table="Entradas",
-            target_column="Row Id",
-            label="Abrir NF vigente",
-        ),
-        TableReference(
-            source_column="NFE",
-            target_table="Entradas",
-            target_column="Row Id",
-            label="Abrir NF-e",
-        ),
-        TableReference(
-            source_column="TransporteEntrada",
-            target_table="Descarga",
-            target_column="_Id",
-            label="Ver descarga do transporte",
-        ),
-        TableReference(
-            source_column="Carregamento",
-            target_table="Agendamentos",
-            target_column="_Id",
-            label="Ver carregamento",
-        ),
-        TableReference(
-            source_column="Lotes",
-            target_table="Imagens",
-            target_column="Lote",
-            label="Ver imagens",
-            reverse=True,
-            target_key_columns=("Chave", "_Id"),
-        ),
-        TableReference(
-            source_column="Lotes",
-            target_table="Avarias",
-            target_column="Lotes",
-            label="Ver avarias",
-            reverse=True,
-            target_key_columns=("Row ID", "Chave", "_Id"),
-        ),
-        TableReference(
-            source_column="Lotes",
-            target_table="Coleta Saída",
-            target_column="LoteRef",
-            label="Ver coletas de saída",
-            reverse=True,
-            target_key_columns=("Chave", "ChaveSaida", "Lotes", "LoteRef", "_Id"),
-        ),
-    ),
-    "Agendamentos": (
-        TableReference(
-            source_column="_Id",
-            target_table="Entrada de lotes",
-            target_column="Carregamento",
-            label="Ver lotes do transporte",
-            reverse=True,
-            related_list_column="Related Lotes",
-            target_key_columns=("Chave", "Lotes", "_Id"),
-        ),
-        TableReference(
-            source_column="_Id",
-            target_table="Entradas",
-            target_column="Carregamento",
-            label="Ver NFs do carregamento",
-            reverse=True,
-            related_list_column="Notas Fiscais",
-            target_key_columns=("Row Id", "Key", "_Id", "NF"),
-        ),
-        TableReference(
-            source_column="_Id",
-            target_table="Coleta Saída",
-            target_column="Transporte",
-            label="Ver coletas de saída",
-            reverse=True,
-            related_list_column="Related Coleta Saídas",
-            target_key_columns=("Chave", "_Id"),
-        ),
-        TableReference(
-            source_column="_Id",
-            target_table="CheckList Carregamento",
-            target_column="Transporte",
-            label="Ver checklist de carregamento",
-            reverse=True,
-            related_list_column="CheckList Carregamento",
-            target_key_columns=("Chave", "Transporte", "_Id"),
-        ),
-        TableReference(
-            source_column="_Id",
-            target_table="CheckList Carga",
-            target_column="Transporte",
-            label="Ver checklist de carga",
-            reverse=True,
-            related_list_column="CheckList Cargas",
-            target_key_columns=("Chave", "Transporte", "_Id"),
-        ),
-        *(
-            TableReference(
-                source_column="_Id",
-                target_table=spec.table_name,
-                target_column="TransporteId",
-                label=spec.label,
-                reverse=True,
-                target_key_columns=(spec.key_column,),
-            )
-            for spec in OPERATIONAL_CHECKLIST_SPECS
-        ),
-        TableReference(
-            source_column="_Id",
-            target_table="Registros Fotográficos Carregamentos",
-            target_column="Carregamento",
-            label="Ver registros fotográficos",
-            reverse=True,
-            related_list_column="Related Registros Fotográficos Carregamentos",
-            target_key_columns=("Chave", "Row Id", "_Id"),
-        ),
-        TableReference(
-            source_column="Programação",
-            target_table="Programações",
-            target_column="Chave",
-            label="Ver programação",
-        ),
-    ),
-    "Descarga": (
-        TableReference(
-            source_column="_Id",
-            target_table="Entradas",
-            target_column="Transporte de Entrada",
-            label="Ver NFs da descarga",
-            reverse=True,
-            related_list_column="Related Entradas",
-            target_key_columns=("Row Id", "Key", "_Id", "NF"),
-        ),
-        TableReference(
-            source_column="_Id",
-            target_table="Entrada de lotes",
-            target_column="TransporteEntrada",
-            label="Ver lotes da descarga",
-            reverse=True,
-            related_list_column="Related Lotes",
-            target_key_columns=("Chave", "Lotes", "_Id"),
-        ),
-        TableReference(
-            source_column="_Id",
-            target_table="Base de Lotes",
-            target_column="Transporte",
-            label="Ver romaneio (Base de Lotes)",
-            reverse=True,
-            target_key_columns=("Row Id", "Lote", "_Id"),
-        ),
-        TableReference(
-            source_column="_Id",
-            target_table="CheckList descarga",
-            target_column="Transporte",
-            label="Ver checklist de descarga",
-            reverse=True,
-            related_list_column="CheckList Motorista",
-            target_key_columns=("Transporte", "Chave", "_Id"),
-        ),
-        *(
-            TableReference(
-                source_column="_Id",
-                target_table=spec.table_name,
-                target_column="TransporteId",
-                label=spec.label,
-                reverse=True,
-                target_key_columns=(spec.key_column,),
-            )
-            for spec in OPERATIONAL_CHECKLIST_SPECS
-        ),
-        TableReference(
-            source_column="_Id",
-            target_table="Romaneio",
-            target_column="Transporte",
-            label="Ver anexos de romaneio",
-            reverse=True,
-            related_list_column="Related Romaneios",
-            target_key_columns=("Row Id", "_Id"),
-        ),
-        TableReference(
-            source_column="_Id",
-            target_table="XML Notas Fiscais",
-            target_column="Transporte",
-            label="Ver XMLs",
-            reverse=True,
-            related_list_column="Related XML Notas Fiscais",
-            target_key_columns=("Row Id", "_Id"),
-        ),
-    ),
-    "Coleta Saída": (
-        TableReference(
-            source_column="Entrada de Lote",
-            target_table="Entrada de lotes",
-            target_column="Chave",
-            label="Abrir lote",
-        ),
-        TableReference(
-            source_column="LoteRef",
-            target_table="Entrada de lotes",
-            target_column="Lotes",
-            label="Abrir lote recebido",
-        ),
-        TableReference(
-            source_column="Transporte",
-            target_table="Agendamentos",
-            target_column="_Id",
-            label="Abrir carregamento",
-        ),
-        TableReference(
-            source_column="TransporteSaida",
-            target_table="Agendamentos",
-            target_column="_Id",
-            label="Abrir carregamento de saída",
-        ),
-        TableReference(
-            source_column="Transporte de Entrada",
-            target_table="Descarga",
-            target_column="_Id",
-            label="Abrir descarga",
-        ),
-        TableReference(
-            source_column="TransporteEntrada",
-            target_table="Descarga",
-            target_column="_Id",
-            label="Abrir descarga de origem",
-        ),
+        "Status",
     ),
     "Imagens": (
-        TableReference(
-            source_column="Lote",
-            target_table="Entrada de lotes",
-            target_column="Lotes",
-            label="Abrir lote",
-        ),
-    ),
-    "Avarias": (
-        TableReference(
-            source_column="Lotes",
-            target_table="Entrada de lotes",
-            target_column="Lotes",
-            label="Abrir lote",
-        ),
-    ),
-    "Romaneio": (
-        TableReference(
-            source_column="Transporte",
-            target_table="Descarga",
-            target_column="_Id",
-            label="Abrir descarga",
-        ),
-    ),
-    "XML Notas Fiscais": (
-        TableReference(
-            source_column="Transporte",
-            target_table="Descarga",
-            target_column="_Id",
-            label="Abrir descarga",
-        ),
-    ),
-    "CheckList descarga": (
-        TableReference(
-            source_column="Transporte",
-            target_table="Descarga",
-            target_column="_Id",
-            label="Abrir descarga",
-        ),
-    ),
-    "CheckList Carregamento": (
-        TableReference(
-            source_column="Transporte",
-            target_table="Agendamentos",
-            target_column="_Id",
-            label="Abrir carregamento",
-        ),
-    ),
-}
-
-# Campos usados como filtro rápido (quando existem na tabela)
-FILTER_COLUMNS: dict[str, tuple[str, ...]] = {
-    "Transportes": (
-        "TipoOperacao", "Status", "Transportadora", "MotoristaId", "Destino",
-        "Cliente", "DataPrevista",
-    ),
-    "Coletas": ("TipoEvento", "Status", "TransporteId", "OperadorId", "DataHora"),
-    "Veiculos": ("TipoVeiculo", "Status", "TransportadoraId", "ProprietarioNome"),
-    "Notas Fiscais Transporte": ("XMLStatus", "Status", "TransporteId", "DataEmissao"),
-    "Operadores Ativos": ("Funcao", "Ativo"),
-    "Transportes SIGOT": (
-        "Operacoes",
-        "Status Transporte",
-        "Transportadora",
-        "Motorista",
-        "Destino",
-    ),
-    "Homologacoes": ("EstadoDecisao", "Status", "Responsavel"),
-    "Checklists Empilhadeiras": ("ResultadoGeral", "Filial", "Operador"),
-    **{
-        spec.table_name: ("ResultadoGeral", "Status", "Responsavel", "TransporteId")
-        for spec in OPERATIONAL_CHECKLIST_SPECS
-    },
-    "Pecas Criticas": ("Criticidade", "Status", "Fornecedor"),
-    "Requisitos AMB2026 SIGOT": ("Status Cliente", "Prioridade", "Categoria"),
-    "Agendamentos": ("Status", "Modelo", "Cor", "Tipo", "Transportadora", "Destino"),
-    "Descarga": ("Status do transporte", "CampoLivre3", "Transportadora", "Operador"),
-    "Entradas": ("Status", "Status NF", "Cliente"),
-    "Entrada de lotes": ("Status", "Situacao", "Cliente", "Produto"),
-    "Coleta Saída": ("Transporte", "Status"),
-    "Coleta Saída Enxuta": (
-        "Transporte Saida",
-        "Status",
-        "Nome Cliente",
-        "Produto",
-        "Localizacao Origem",
-    ),
-    "Avarias": ("Status", "Tipo de Avaria"),
-    "Programações": ("Situação", "Color", "Cliente", "Solicitante"),
-    "Programações AMJM": ("Status", "Cliente"),
-    "Fila": ("Status", "Nome Motorista", "Transporte", "Cavalo", "Carreta"),
-    "Gestão de Janelas": ("Disponivel?", "Dia", "Operação Reserva", "Motivo Bloqueio"),
-    "Janelas de carregamento": ("Status", "Dia", "Tipo de Veículo", "Disponivel?"),
-    "Janelas de Descarga": ("Dia", "Disponivel?"),
-    "Inventários Rotativos": ("Inventário", "Data de Início", "Data de Término"),
-    "Controle de Inventários": ("Status", "Inventário", "Data"),
-    "Prioridades Materiais": ("Status", "Status Fiscal", "Material", "Prioridade"),
-    "Relatórios": ("Tipo", "Nome"),
-    "Users": ("Nome", "Email", "Usuário", "Função", "Filial"),
-    "Destinatários Emails": ("Tipo", "Nome"),
-    "Movimentações e Gestão de Estoque": ("Status", "Produto", "Localização"),
-    "Estoque Atual": (
-        "Tipo Estoque",
-        "Status Fiscal",
-        "Status Operacional",
-        "Localizacao Atual",
-        "Nome Cliente",
-        "Material",
-        "Carregamento",
-        "Transporte Entrada",
-        "Transporte Saida",
-        "Data Recebimento",
-        "Data Expedicao",
-    ),
-    "Eventos do Lote": ("Tipo Evento", "Origem", "Status", "Transporte", "Lote"),
-    "Base de Lotes": ("Status", "Produto", "Cliente"),
-    "CheckListUsina": ("Status", "Operador", "Transporte"),
-    "Movimentações Internas": ("Status", "Origem", "Destino"),
-    "Carretas": ("Status", "Tipo", "Empresa"),
-    "Cavalos": ("Status", "Empresa", "Tipo"),
-    "Clientes": ("Status", "Tipo", "Cidade"),
-    "Motoristas": ("Status", "Transportadora"),
-    "Produtos": ("Status", "Tipo"),
-    "Transportadores": ("Status", "Tipo"),
-    "Romaneio": ("Status", "Cliente"),
-    "XML Notas Fiscais": ("Status", "Cliente"),
-}
-
-# Candidatos genéricos quando a tabela não tem mapa explícito
-AUTO_FILTER_CANDIDATES: tuple[str, ...] = (
-    "Status",
-    "Status do transporte",
-    "Status NF",
-    "Situacao",
-    "Situação",
-    "Cliente",
-    "Clientes",
-    "Tipo",
-    "Tipo de Avaria",
-    "Cor",
-    "Color",
-    "Modelo",
-    "Transportadora",
-    "Transporte",
-    "Empresa",
-    "Operador",
-    "Destino",
-    "Produto",
-    "Tipo da carreta",
-    "Janela",
-    "Solicitante",
-)
-
-# Colunas de ID geradas automaticamente no Add
-ID_COLUMN_NAMES = frozenset(
-    {
-        "_Id",
-        "Row Id",
-        "Row ID",
-        "RowId",
-        "Key",
-        "Chave",
-    }
-)
-
-# CampoLivre* é prefixo global oculto, mas na Descarga agenda/form usa 1/2/3
-TABLE_UNHIDDEN_COLUMNS: dict[str, frozenset[str]] = {
-    "Descarga": frozenset({"CampoLivre1", "CampoLivre2", "CampoLivre3"}),
-}
-
-# Rótulos AppSheet (DisplayName) — Detalhes / formulário de descarga
-COLUMN_DISPLAY_NAMES: dict[str, dict[str, str]] = {
-    "Descarga": {
-        "CampoLivre3": "Operação",
-        "Início Carregamento": "Início da Descarga",
-        "Final Carregamento": "Fim da Descarga",
-    },
-}
-
-# Seções Show do formulário/detalhe (não editáveis)
-SHOW_SECTION_COLUMNS: dict[str, frozenset[str]] = {
-    "Descarga": frozenset(
-        {
-            "Expedição",
-            "Responsável",
-            "Status",
-            "Dados Motorista",
-            "Dados Veículo",
-            "Dados Agendamento",
-            "Column_33",
-            "Column_34",
-            "Column_35",
-            "Column_36",
-        }
-    ),
-}
-
-# Formulário de descarga (AppSheet UX → Formulário de descarga)
-COLUMN_DISPLAY_NAMES["Checklists Empilhadeiras"] = {
-    **{
-        f"Item{index:02d}": question
-        for index, question in enumerate(FORKLIFT_CHECKLIST_ITEMS, start=1)
-    },
-    "PDFArquivo": "PDF arquivado",
-    "ResultadoGeral": "Resultado geral",
-}
-for _spec in OPERATIONAL_CHECKLIST_SPECS:
-    COLUMN_DISPLAY_NAMES[_spec.table_name] = {
-        **{
-            f"Item{index:02d}": question
-            for index, question in enumerate(_spec.items, start=1)
-        },
-        "AcaoReacao": "Acao/Reacao",
-        "FotosObrigatorias": "Fotos obrigatorias",
-        "PDFArquivo": "PDF arquivado",
-        "ResultadoGeral": "Resultado geral",
-        "TransporteId": "Transporte",
-    }
-
-FORM_COLUMNS: dict[str, tuple[str, ...]] = {
-    "Transportes": (
-        "TipoOperacao", "NumeroTransporte", "Status", "DataPrevista",
-        "DataAgendamento", "Transportadora", "MotoristaId", "VeiculoCavaloId",
-        "VeiculoCarreta1Id", "VeiculoCarreta2Id", "Destino",
-        "PesoPrevisto", "Volumes", "OperadorId", "ConferenteId", "Observacoes",
-    ),
-    "Fotos Transporte": (
-        "TransporteId", "Imagem", "Tipo", "Descricao", "DataHora", "UsuarioId",
-    ),
-    "Coletas": (
-        "TipoEvento", "LeituraEtiqueta", "Lote", "Peso", "TransporteId", "DataHora",
-        "EnderecoOrigem", "EnderecoDestino", "OperadorId", "Status", "Avariado",
-        "Observacao",
-    ),
-    "Veiculos": (
-        "TipoVeiculo", "Placa", "Renavam", "Chassi", "Marca", "Modelo",
-        "AnoFabricacao", "AnoModelo", "Cor", "TaraKg", "PBTKg", "CapacidadeKg",
-        "TipoCarroceria", "ProprietarioNome", "ProprietarioDocumento",
-        "ProprietarioEndereco", "DUTNumero", "DUTDataEmissao", "DUTArquivo",
-        "CRLVExercicio", "CRLVValidade", "ANTT", "TransportadoraId", "Status",
-        "Observacoes",
-    ),
-    "Notas Fiscais Transporte": (
-        "TransporteId", "ChaveAcesso", "Numero", "Serie", "DataEmissao",
-        "EmitenteCNPJ", "EmitenteNome", "DestinatarioCNPJ", "DestinatarioNome",
-        "ValorTotal", "PesoBruto", "Volumes", "XMLArquivo", "XMLStatus", "Status",
-    ),
-    **{
-        spec.table_name: (
-            "TransporteId",
-            "DataHora",
-            "Filial",
-            "Responsavel",
-            "Motorista",
-            "PlacaCavalo",
-            "PlacaCarreta",
-            "Transportadora",
-            "ResultadoGeral",
-            *spec.item_columns,
-            "Pendencias",
-            "AcaoReacao",
-            "Observacoes",
-            "FotosObrigatorias",
-            "PDFArquivo",
-            "Status",
-        )
-        for spec in OPERATIONAL_CHECKLIST_SPECS
-    },
-    "Entrada de lotes": (
-        "LeituraBobina",
-        "Lotes",
-        "PesoLote",
-        "TransporteEntrada",
-        "DataDeRecebimento",
-    ),
-    "Coleta Saída": (
-        "Código de barras",
-        "Lotes",
-        "Peso Lote",
-        "Transporte",
-        "Data de expedição",
-    ),
-    "Avarias": (
-        "Lotes",
-        "Tipo de Avaria",
-        "Data",
-        "Obs",
-        "Status",
-        "Anexo Email",
-        "Resolução",
-        "Data da Resolução",
-    ),
-    "Rastro Localizações": (
-        "Leitura",
+        "Imagem",
+        "TipoAnomalia",
+        "Descricao",
+        "TipoEvento",
         "Lote",
-        "Quadra",
-        "Endereço",
-        "Coordenada",
-    ),
-    "Descarga": (
-        "Expedição",
-        "Operação de Descarga",
-        "Transporte",
-        "Expedidor",
-        "Data da descarga",
-        "Dados Motorista",
-        "Transportadora",
-        "Motorista",
-        "CampoLivre3",
-        "Etilômetro",
-        "CNH Motorista",
-        "Dados Veículo",
-        "Cavalo",
-        "Carreta 1",
-        "Carreta 2",
-        "Tipo da carreta",
-        "Tipo conjunto",
-        "Status",
-        "Início Carregamento",
-        "Final Carregamento",
-        "Hora Chegada",
-        "Status do transporte",
-        "Dados Agendamento",
-        "CampoLivre1",
-        "Horário",
-        "CampoLivre2",
-        "Operador",
-        "Conferente",
-        "Observações",
-        "Agendamento aprovado?",
-        "Documentação Aprovada?",
-        "Conferência de material",
-        "Peso",
-        "Volumes",
-        "Duração",
+        "EventoId",
     ),
 }
-
-# Detalhes descarga / carregamento (AppSheet UX)
-DETAIL_COLUMNS: dict[str, tuple[str, ...]] = {
-    "Transportes": DISPLAY_COLUMNS["Transportes"] + (
-        "HoraChegada", "InicioOperacao", "FimOperacao", "Liberacao", "OperadorId",
-        "ConferenteId", "ResponsavelId", "Observacoes",
-    ),
-    "Notas Fiscais Transporte": DISPLAY_COLUMNS["Notas Fiscais Transporte"] + (
-        "EmitenteCNPJ", "DestinatarioCNPJ", "NaturezaOperacao", "PesoLiquido",
-        "TransportadoraNome", "PlacaVeiculo", "XMLArquivo", "XMLImportadoEm",
-    ),
-    "Agendamentos": (
-        "Transporte",
-        "Status",
-        "Modelo",
-        "Cor",
-        "Dados Motorista",
-        "Nome Motorista",
-        "Motorista",
-        "CNH Motorista",
-        "Transportadora",
-        "Dados Veículo",
-        "Cavalo",
-        "Carreta 1",
-        "Carreta 2",
-        "Tipo da carreta",
-        "Tipo conjunto",
-        "Destino",
-        "Clientes",
-        "Programação",
-        "Data prevista",
-        "Data/Hora",
-        "Horário",
-        "Início Carregamento",
-        "Final Carregamento",
-        "Operador",
-        "Observações Gerais",
-        "Lotes",
-        "LotesColetadosSaída",
-        "Notas Fiscais",
-        "Peso Notas Fiscais",
-        "Materiais",
-        "Peso transporte",
-    ),
-    "Descarga": (
-        "Transporte",
-        "Peso",
-        "Volumes",
-        "Dados Motorista",
-        "Transportadora",
-        "Motorista",
-        "Nome Motorista",
-        "CampoLivre3",
-        "CNH Motorista",
-        "Etilômetro",
-        "Expedição",
-        "Expedidor",
-        "Conferente",
-        "Operador",
-        "Dados Veículo",
-        "Cavalo",
-        "Carreta 1",
-        "Carreta 2",
-        "Tipo da carreta",
-        "Tipo conjunto",
-        "Status",
-        "Hora Chegada",
-        "Início Carregamento",
-        "Final Carregamento",
-        "Duração",
-        "Status do transporte",
-        "StatusCor",
-        "Dados Agendamento",
-        "CampoLivre1",
-        "Horário",
-        "CampoLivre2",
-        "Data da descarga",
-        "Operação de Descarga",
-        "Observações",
-        "Agendamento aprovado?",
-        "Documentação Aprovada?",
-        "Conferência de material",
-    ),
+DETAIL_COLUMNS: dict[str, tuple[str, ...]] = dict(DISPLAY_COLUMNS)
+TABLE_UNHIDDEN_COLUMNS: dict[str, frozenset[str]] = {}
+COLUMN_DISPLAY_NAMES: dict[str, dict[str, str]] = {
+    "Prioridades Materiais": {
+        "Info1": "Descrição",
+        "Quantidade em estoque": "Quantidade em estoque",
+    },
 }
-DETAIL_COLUMNS.update(
+SHOW_SECTION_COLUMNS: dict[str, tuple[str, ...]] = {}
+AUTO_FILTER_CANDIDATES = ("Status", "TipoOperacao", "Tipo", "Cliente", "Material", "Transportadora", "Destino")
+_EXPLICIT_KEY_COLUMNS = frozenset(
     {
-        spec.table_name: DISPLAY_COLUMNS[spec.table_name] + spec.item_columns + (
-            "AcaoReacao",
-            "Observacoes",
-            "FotosObrigatorias",
-        )
-        for spec in OPERATIONAL_CHECKLIST_SPECS
+        "chave",
+        "key",
+        "_id",
+        "row id",
+        "rowid",
+        "id",
+        "idlegado",
     }
 )
+
+
+def is_id_column(name: str) -> bool:
+    normalized = name.casefold().strip()
+    if normalized in _EXPLICIT_KEY_COLUMNS:
+        return True
+    if normalized.endswith(" id") or normalized.endswith("_id"):
+        return True
+    return normalized.endswith("id") and normalized not in {
+        "nf",
+        "cpf",
+        "cnpj",
+        "cnh",
+    }
 
 
 def is_hidden_column(name: str, table_name: str | None = None) -> bool:
-    if table_name and name in TABLE_UNHIDDEN_COLUMNS.get(table_name, ()):
+    if table_name and name in TABLE_UNHIDDEN_COLUMNS.get(table_name, frozenset()):
         return False
-    if name in GLOBAL_HIDDEN_EXACT:
+    if name in GLOBAL_HIDDEN_EXACT or is_id_column(name):
         return True
     return any(name.startswith(prefix) for prefix in GLOBAL_HIDDEN_PREFIXES)
 
@@ -1134,35 +428,34 @@ def is_show_section_column(table_name: str, column_name: str) -> bool:
 
 
 def form_columns_for(table_name: str, all_columns: list[str] | None = None) -> list[str]:
-    preferred = FORM_COLUMNS.get(table_name)
+    preferred = FORM_COLUMNS.get(table_name, ())
     if not preferred:
-        return []
+        if all_columns is None:
+            return []
+        return display_columns_for(table_name, all_columns)
     if all_columns is None:
-        return list(preferred)
+        return visible_columns_for(table_name, list(preferred))
     available = set(all_columns)
-    return [column for column in preferred if column in available]
+    return visible_columns_for(table_name, [column for column in preferred if column in available])
 
 
 def detail_columns_for(table_name: str, all_columns: list[str] | None = None) -> list[str]:
-    preferred = DETAIL_COLUMNS.get(table_name)
+    preferred = DETAIL_COLUMNS.get(table_name, ())
     if not preferred:
         return []
     if all_columns is None:
-        return list(preferred)
+        return visible_columns_for(table_name, list(preferred))
     available = set(all_columns)
-    return [column for column in preferred if column in available]
+    return visible_columns_for(table_name, [column for column in preferred if column in available])
 
 
 def display_columns_for(table_name: str, all_columns: list[str]) -> list[str]:
     preferred = DISPLAY_COLUMNS.get(table_name)
     if preferred:
-        return [column for column in preferred if column in all_columns]
-
+        return visible_columns_for(table_name, [column for column in preferred if column in all_columns])
     result: list[str] = []
     for column in all_columns:
         if is_hidden_column(column, table_name):
-            continue
-        if column in ID_COLUMN_NAMES and column not in ("Chave", "Lotes", "NF"):
             continue
         result.append(column)
         if len(result) >= 10:
@@ -1170,36 +463,57 @@ def display_columns_for(table_name: str, all_columns: list[str]) -> list[str]:
     return result
 
 
+def visible_columns_for(table_name: str, columns: list[str]) -> list[str]:
+    from app.services.appsheet.data_policy import classify_terminal_table
+
+    if classify_terminal_table(table_name) == "eliminada":
+        return []
+    return [column for column in columns if not is_hidden_column(column, table_name)]
+
+
 def references_for(table_name: str) -> tuple[TableReference, ...]:
-    return TABLE_REFERENCES.get(table_name, ())
+    from app.services.appsheet.data_policy import (
+        is_active_terminal_table,
+        is_hidden_infrastructure_table,
+    )
+
+    refs = TABLE_REFERENCES.get(table_name, ())
+    if not refs and table_name == "Programações":
+        refs = TABLE_REFERENCES.get("Programações", ())
+    # Evita abas Related duplicadas com o mesmo rotulo/destino
+    # (ex.: Lotes do transporte por TransporteId e NumeroTransporte).
+    unique: list[TableReference] = []
+    seen: set[tuple[str, str]] = set()
+    for ref in refs:
+        if not is_active_terminal_table(ref.target_table):
+            continue
+        key = (ref.target_table, ref.label)
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(ref)
+    return tuple(unique)
 
 
 def filter_columns_for(table_name: str, all_columns: list[str]) -> list[str]:
+    from app.services.appsheet.data_policy import classify_terminal_table
+
+    if classify_terminal_table(table_name) == "eliminada":
+        return []
     column_set = set(all_columns)
-    preferred = FILTER_COLUMNS.get(table_name, ())
-    result = [column for column in preferred if column in column_set]
+    result = [column for column in FILTER_COLUMNS.get(table_name, ()) if column in column_set]
     if result:
         return result[:5]
-
     for candidate in AUTO_FILTER_CANDIDATES:
-        if candidate in column_set and candidate not in result:
+        if candidate in column_set:
             result.append(candidate)
         if len(result) >= 4:
             break
-
     if not result:
-        keywords = ("status", "situa", "tipo", "cliente", "cor", "modelo")
         for column in all_columns:
             lowered = column.lower()
-            if any(key in lowered for key in keywords):
+            if any(key in lowered for key in ("status", "situa", "tipo", "cliente", "cor", "modelo")):
                 result.append(column)
             if len(result) >= 3:
                 break
     return result[:5]
-
-
-def is_id_column(name: str) -> bool:
-    lowered = name.lower().replace(" ", "")
-    if name in ID_COLUMN_NAMES:
-        return True
-    return lowered in {"id", "rowid", "chave"} and name not in ("Lotes", "NF")

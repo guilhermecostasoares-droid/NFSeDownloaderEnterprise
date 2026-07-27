@@ -1,33 +1,30 @@
-import unittest
+﻿import unittest
 
 from app.services.appsheet.canonical_operations import (
-    build_coletas_rows,
+    build_lote_notas_fiscais_rows,
+    build_lotes_operacionais_rows,
+    build_notas_fiscais_rows,
+    build_notas_rows,
     build_operadores_ativos_rows,
     build_transportes_rows,
     build_veiculos_rows,
 )
 from app.services.appsheet.estoque_atual import build_estoque_atual_rows
+from app.services.appsheet.lotes_operacionais import (
+    _nota_fiscal_id,
+    build_anomalias_lote_rows,
+)
 
 
 class CanonicalOperationsTests(unittest.TestCase):
     def test_transportes_unifies_operation_with_stable_ids(self):
         data = {
             "Agendamentos": [{"_Id": "A1", "Transporte": "10", "Status": "Ativo"}],
-            "Descarga": [{"_Id": "D1", "Transporte": "11", "Status": "Finalizado"}],
+            "Transportes": [{"TransporteId": "D1", "NumeroTransporte": "11", "TipoOperacao": "Descarga"}],
         }
         rows = build_transportes_rows(lambda table: data.get(table, []))
-        self.assertEqual({row["TipoOperacao"] for row in rows}, {"Carregamento", "Descarga"})
-        self.assertEqual(len({row["TransporteId"] for row in rows}), 2)
-
-    def test_coletas_require_destination_only_for_entry_and_movement(self):
-        data = {
-            "Entrada de lotes": [{"ChaveRecepcao": "E1", "Lotes": "L1", "EndPatio": "Q1"}],
-            "Coleta Saída": [{"ChaveSaida": "S1", "Lotes": "L1", "Transporte": "T2"}],
-        }
-        rows = build_coletas_rows(lambda table: data.get(table, []))
-        by_type = {row["TipoEvento"]: row for row in rows}
-        self.assertEqual(by_type["Entrada"]["EnderecoDestino"], "Q1")
-        self.assertEqual(by_type["Saida"]["EnderecoDestino"], "")
+        self.assertEqual({row["TipoOperacao"] for row in rows}, {"Carregamento"})
+        self.assertEqual(len({row["TransporteId"] for row in rows}), 1)
 
     def test_vehicles_unifies_tractor_and_trailer_by_plate(self):
         data = {
@@ -40,23 +37,147 @@ class CanonicalOperationsTests(unittest.TestCase):
 
     def test_operators_are_derived_from_users_function(self):
         users = [
-            {"Usuário": "ana", "Nome": "Ana", "Função": "Operador de Patio"},
+            {"Usuário": "ana", "Nome": "Ana", "Função": "Operador de Empilhadeira"},
+            {"Usuário": "caio", "Nome": "Caio", "Função": "Operador de Patio"},
             {"Usuário": "bia", "Nome": "Bia", "Função": "Administrativo"},
         ]
         rows = build_operadores_ativos_rows(lambda table: users if table == "Users" else [])
         self.assertEqual([row["Nome"] for row in rows], ["Ana"])
 
-    def test_stock_is_split_by_fiscal_status(self):
+    def test_stock_uses_status_fiscal_ag_re(self):
         data = {
-            "Base de Lotes": [
-                {"Lote": "L1", "Tipo NF": "AG", "Quantidade": "10"},
-                {"Lote": "L2", "Tipo NF": "RE", "Quantidade": "20"},
+            "Lotes Operacionais": [
+                {
+                    "Lote": "L1",
+                    "StatusFiscal": "AG",
+                    "NomeCliente": "ARMAZEM TSGJML",
+                    "PesoAtual": "10",
+                },
+                {
+                    "Lote": "L2",
+                    "StatusFiscal": "RE",
+                    "NomeCliente": "BBA CONTAGEM",
+                    "PesoAtual": "20",
+                },
             ]
         }
         rows = build_estoque_atual_rows(lambda table: data.get(table, []))
         by_lot = {row["Lote"]: row for row in rows}
-        self.assertEqual(by_lot["L1"]["Tipo Estoque"], "Armazem")
-        self.assertEqual(by_lot["L2"]["Tipo Estoque"], "Venda")
+        self.assertEqual(by_lot["L1"]["Status Fiscal"], "AG")
+        self.assertEqual(by_lot["L2"]["Status Fiscal"], "RE")
+        self.assertNotIn("Tipo Estoque", by_lot["L1"])
+
+    def test_lot_invoices_keep_single_operational_lot_with_current_nf(self):
+        data = {
+            "Base de Lotes": [
+                {
+                    "Row Id": "SAP1",
+                    "Lote": "L100",
+                    "NF": "100",
+                    "Tipo NF": "AG",
+                    "Data Recepção": "2026-07-20",
+                    "Material": "M1",
+                    "Quantidade": "10",
+                },
+                {
+                    "Row Id": "SAP2",
+                    "Lote": "L100",
+                    "NF": "200",
+                    "Tipo NF": "RE",
+                    "Data Recepção": "2026-07-21",
+                    "Material": "M1",
+                    "Quantidade": "10",
+                },
+            ]
+        }
+
+        invoices = build_lote_notas_fiscais_rows(lambda table: data.get(table, []))
+        lots = build_lotes_operacionais_rows(lambda table: data.get(table, []))
+
+        self.assertEqual(len(invoices), 2)
+        self.assertEqual(len(lots), 1)
+        self.assertEqual(lots[0]["NFAtual"], "200")
+
+    def test_sales_invoice_anomaly_blocks_all_lots_from_same_invoice(self):
+        data = {
+            "Base de Lotes": [
+                {"Row Id": "SAP1", "Lote": "L1", "NF": "300", "Tipo NF": "RE"},
+                {"Row Id": "SAP2", "Lote": "L2", "NF": "300", "Tipo NF": "RE"},
+            ],
+            "Eventos do Lote": [
+                {
+                    "EventoId": "AV1",
+                    "Lote": "L1",
+                    "Tipo Evento": "Anomalia",
+                    "TipoAnomalia": "Amassado",
+                    "Status": "Aberta",
+                }
+            ],
+        }
+
+        anomalies = build_anomalias_lote_rows(lambda table: data.get(table, []))
+        lots = build_lotes_operacionais_rows(lambda table: data.get(table, []))
+
+        self.assertEqual(anomalies[0]["BloqueiaNota"], "Sim")
+        self.assertEqual({row["StatusBloqueio"] for row in lots}, {"Fiscal"})
+        self.assertEqual({row["StatusOperacional"] for row in lots}, {"NOK"})
+        self.assertEqual({row["StatusFiscal"] for row in lots}, {"RE"})
+
+    def test_invoice_rollup_tracks_current_fiscal_and_operational_status(self):
+        data = {
+            "Base de Lotes": [
+                {"Row Id": "SAP1", "Lote": "L1", "NF": "400", "Tipo NF": "RE", "Quantidade": "10"},
+                {"Row Id": "SAP2", "Lote": "L2", "NF": "400", "Tipo NF": "RE", "Quantidade": "15"},
+            ],
+            "Eventos do Lote": [
+                {"EventoId": "C1", "Tipo Evento": "Entrada", "Lote": "L1", "Localizacao": "A1"},
+                {"EventoId": "C2", "Tipo Evento": "Entrada", "Lote": "L2", "Localizacao": "A2"},
+                {
+                    "EventoId": "AV1",
+                    "Lote": "L1",
+                    "Tipo Evento": "Anomalia",
+                    "TipoAnomalia": "Oxidacao",
+                    "Status": "Aberta",
+                },
+            ],
+        }
+
+        links = build_lote_notas_fiscais_rows(lambda table: data.get(table, []))
+        invoices = build_notas_fiscais_rows(lambda table: data.get(table, []))
+
+        self.assertEqual(len(links), 2)
+        self.assertEqual(invoices[0]["NF"], "400")
+        self.assertEqual(invoices[0]["NotaFiscalId"], "NF-400")
+        self.assertEqual(invoices[0]["QtdLotes"], "2")
+        self.assertEqual(invoices[0]["QtdLotesNOK"], "1")
+        self.assertEqual(invoices[0]["StatusFiscal"], "Bloqueado")
+        self.assertEqual(invoices[0]["StatusOperacional"], "NOK")
+
+    def test_nota_fiscal_id_uses_access_key_when_available(self):
+        chave = "31260712345678000123550010000001231000001234"
+        self.assertEqual(
+            _nota_fiscal_id({"ChaveAcesso": chave, "Numero": "123"}),
+            chave,
+        )
+        self.assertEqual(
+            _nota_fiscal_id({"NF": "2054297"}),
+            "NF-2054297",
+        )
+
+    def test_transport_invoice_rows_use_access_key_as_id(self):
+        chave = "31260712345678000123550010000001231000001234"
+        data = {
+            "Notas Fiscais Transporte": [
+                {
+                    "TransporteId": "TR-1",
+                    "Numero": "123",
+                    "ChaveAcesso": chave,
+                }
+            ]
+        }
+        rows = build_notas_rows(lambda table: data.get(table, []))
+        self.assertEqual(rows[0]["NotaFiscalId"], chave)
+        self.assertEqual(rows[0]["ChaveAcesso"], chave)
 
 
 if __name__ == "__main__":

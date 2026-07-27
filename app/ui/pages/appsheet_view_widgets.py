@@ -1,4 +1,4 @@
-"""Widgets de conteúdo das views AppSheet (tabela, lista agrupada, galeria)."""
+"""Widgets de conteudo das views operacionais do Expedire."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QMenu,
+    QMessageBox,
     QPushButton,
     QSplitter,
     QStackedWidget,
@@ -31,10 +32,15 @@ from app.services.appsheet.grouping import (
     pick_default_date_column,
     sort_rows,
 )
+from app.ui.components.advanced_filter_panel import (
+    ADVANCED_FILTER_TABLES,
+    AdvancedFilterPanel,
+)
 from app.ui.components.column_filter_bar import ColumnFilterBar
 from app.ui.components.data_table import DataTable
+from app.ui.components.view_filter_panels import create_filter_panel
 
-MAX_RENDERED_TABLE_ROWS = 350
+MAX_RENDERED_TABLE_ROWS = 5000
 MAX_RENDERED_GROUP_ITEMS = 500
 
 
@@ -49,12 +55,28 @@ def _row_key(row: dict) -> str:
     )
 
 
+def _format_weight_sum(rows: list[dict], column: str) -> str:
+    total = 0.0
+    for row in rows:
+        value = str(row.get(column) or "").strip()
+        if not value:
+            continue
+        normalized = value.replace(".", "").replace(",", ".")
+        try:
+            total += float(normalized)
+        except ValueError:
+            continue
+    return f"{total:.3f}".rstrip("0").rstrip(".")
+
+
 class AppSheetTableView(QWidget):
-    """Tabela estilo AppSheet com busca, filtros, ordenação e agrupamento por data."""
+    """Tabela operacional com busca, filtros, ordenacao e agrupamento por data."""
 
     row_activated = Signal(dict)
     add_requested = Signal()
     inventory_action_requested = Signal(str)
+    inventory_query_requested = Signal()
+    load_more_requested = Signal()
     row_refresh_requested = Signal(str, dict)
 
     def __init__(self, parent=None):
@@ -69,6 +91,12 @@ class AppSheetTableView(QWidget):
         self._record_by_id: dict[str, dict] = {}
         self._updating_controls = False
         self._inventory_mode = False
+        self._advanced_filter_mode = False
+        self._active_filter_table: str | None = None
+        self._server_filtered = False
+        self._has_more = False
+        self._page_size = 0
+        self._filter_panels: dict[str, AdvancedFilterPanel] = {}
         self._settings = QSettings("Expedire", "Enterprise")
         self._build()
 
@@ -87,10 +115,17 @@ class AppSheetTableView(QWidget):
             ("Entrada", "entry"),
             ("Saída", "exit"),
             ("Avaria", "anomaly"),
+            ("Reclassificação", "reclass"),
             ("Movimentação", "movement"),
+            ("Importar lotes SAP", "import_sap"),
         ):
             button = QPushButton(label)
             button.setObjectName("SecondaryButton")
+            if action == "import_sap":
+                button.setToolTip(
+                    "Importa planilha Registros (exportacao SAPUI5) para Lotes Operacionais "
+                    "e vincula Transportes do Lote pelo numero de transporte"
+                )
             button.clicked.connect(
                 lambda checked=False, name=action: self.inventory_action_requested.emit(name)
             )
@@ -106,20 +141,44 @@ class AppSheetTableView(QWidget):
         self.export_button = QPushButton("Exportar Excel")
         self.export_button.clicked.connect(self._export_dialog)
         toolbar.addWidget(self.export_button)
+        self.export_pdf_button = QPushButton("Exportar PDF")
+        self.export_pdf_button.clicked.connect(self._export_pdf_dialog)
+        self.export_pdf_button.hide()
+        toolbar.addWidget(self.export_pdf_button)
         self.add_button = QPushButton("+ Add")
         self.add_button.setObjectName("AppSheetPrimaryButton")
         self.add_button.clicked.connect(self.add_requested.emit)
         toolbar.addWidget(self.add_button)
         layout.addLayout(toolbar)
 
+        search_row = QHBoxLayout()
+        search_row.setSpacing(8)
         self.search = QLineEdit()
         self.search.setPlaceholderText("Filtrar...")
         self.search.textChanged.connect(self._apply_filter)
-        layout.addWidget(self.search)
+        search_row.addWidget(self.search, 1)
+        self.filters_toggle = QPushButton("Filtros")
+        self.filters_toggle.setCheckable(True)
+        self.filters_toggle.setToolTip("Mostrar ou ocultar filtros avançados")
+        self.filters_toggle.toggled.connect(self._on_filters_toggled)
+        self.filters_toggle.hide()
+        search_row.addWidget(self.filters_toggle)
+        layout.addLayout(search_row)
 
         self.filter_bar = ColumnFilterBar()
         self.filter_bar.filters_changed.connect(self._apply_filter)
         layout.addWidget(self.filter_bar)
+
+        for table_name in sorted(ADVANCED_FILTER_TABLES):
+            panel = create_filter_panel(table_name, parent=self)
+            if panel is None:
+                continue
+            panel.filters_changed.connect(self._on_advanced_filters_changed)
+            panel.hide()
+            layout.addWidget(panel)
+            self._filter_panels[table_name] = panel
+        # Compat: Estoque Atual continua acessivel como inventory_filters
+        self.inventory_filters = self._filter_panels.get("Estoque Atual")
 
         controls = QHBoxLayout()
         controls.setSpacing(8)
@@ -200,25 +259,77 @@ class AppSheetTableView(QWidget):
 
         layout.addWidget(self.content_stack, 1)
 
+        footer = QHBoxLayout()
+        footer.setSpacing(8)
         self.count_label = QLabel("0 registro(s)")
         self.count_label.setObjectName("AppSheetMuted")
-        layout.addWidget(self.count_label)
+        footer.addWidget(self.count_label, 1)
+        self.load_more_button = QPushButton("Carregar mais")
+        self.load_more_button.setObjectName("SecondaryButton")
+        self.load_more_button.setToolTip("Buscar a proxima pagina no Neon sem recarregar o filtro")
+        self.load_more_button.clicked.connect(self.load_more_requested.emit)
+        self.load_more_button.hide()
+        footer.addWidget(self.load_more_button)
+        layout.addLayout(footer)
 
     def set_title(self, title: str):
         self.title_label.setText(title)
 
     def set_inventory_mode(self, enabled: bool):
+        """Acoes exclusivas do estoque (Entrada/Saida/PDF). Filtros: set_advanced_filter_table."""
         self._inventory_mode = bool(enabled)
         for button in self.inventory_buttons:
             button.setVisible(self._inventory_mode)
+        self.export_pdf_button.setVisible(self._inventory_mode)
         self.add_button.setVisible(not self._inventory_mode)
+
+    def set_advanced_filter_table(self, table_name: str | None):
+        """Ativa o painel avancado (estilo Estoque) para a tabela informada."""
+        table = str(table_name or "").strip()
+        enabled = table in self._filter_panels
+        self._advanced_filter_mode = enabled
+        self._active_filter_table = table if enabled else None
+
+        for panel in self._filter_panels.values():
+            panel.hide()
+
+        self.filters_toggle.setVisible(enabled)
+        if not enabled:
+            self.filters_toggle.blockSignals(True)
+            self.filters_toggle.setChecked(False)
+            self.filters_toggle.blockSignals(False)
+            self.filters_toggle.setText("Filtros")
+            return
+
+        self.filter_bar.hide()
+        panel = self._filter_panels[table]
+        # Abre o painel automaticamente (mesmo fluxo do Estoque Atual).
+        if not self.filters_toggle.isChecked():
+            self.filters_toggle.blockSignals(True)
+            self.filters_toggle.setChecked(True)
+            self.filters_toggle.blockSignals(False)
+            self.filters_toggle.setText("Ocultar filtros")
+        panel.setVisible(True)
+
+    def set_inventory_filter_options(self, options: dict | None):
+        self.set_advanced_filter_options("Estoque Atual", options)
+
+    def set_advanced_filter_options(self, table_name: str, options: dict | None):
+        panel = self._filter_panels.get(str(table_name or "").strip())
+        if panel is not None:
+            panel.set_catalog_options(options)
+
+    def active_filter_panel(self) -> AdvancedFilterPanel | None:
+        if not self._active_filter_table:
+            return None
+        return self._filter_panels.get(self._active_filter_table)
 
     def set_refresh_action(self, table_name: str | None):
         table_name = str(table_name or "").strip()
-        if table_name in {"Notas Fiscais Transporte", "Entradas"}:
+        if table_name in {"Notas Fiscais Transporte"}:
             self._action_table_name = table_name
             self._action_label = "Atualizar NF"
-        elif table_name in {"Base de Lotes", "Entrada de lotes"}:
+        elif table_name in {"Base de Lotes"}:
             self._action_table_name = table_name
             self._action_label = "Atualizar lote"
         else:
@@ -231,8 +342,15 @@ class AppSheetTableView(QWidget):
         columns: list[str],
         table_def=None,
         filter_columns: list[str] | None = None,
+        *,
+        server_filtered: bool = False,
+        has_more: bool = False,
+        page_size: int | None = None,
     ):
         self._rows = list(rows or [])
+        self._server_filtered = bool(server_filtered)
+        self._has_more = bool(has_more)
+        self._page_size = int(page_size or 0)
         requested = list(columns or [])
         available = list(requested)
         if self._rows:
@@ -246,11 +364,34 @@ class AppSheetTableView(QWidget):
         selected = [name for name in list(stored or []) if name in available]
         self._columns = selected or requested or available[:10]
         self._table_def = table_def
-        self.filter_bar.set_columns(list(filter_columns or []))
-        self.filter_bar.populate_values(self._rows)
+        if self._advanced_filter_mode:
+            self.filter_bar.hide()
+            # Opcoes de cadastro vem via set_advanced_filter_options.
+            # Nao sobrescrever com linhas vazias da consulta atual.
+        else:
+            self.filter_bar.set_columns(list(filter_columns or []))
+            self.filter_bar.populate_values(self._rows)
         self._rebuild_sort_and_group_combos()
         self._rebuild_columns_menu()
         self._apply_filter()
+        self._update_load_more_button()
+
+    def set_pagination(self, *, has_more: bool, page_size: int | None = None):
+        self._has_more = bool(has_more)
+        if page_size is not None:
+            self._page_size = int(page_size)
+        self._update_load_more_button()
+
+    def _update_load_more_button(self):
+        button = getattr(self, "load_more_button", None)
+        if button is None:
+            return
+        visible = bool(getattr(self, "_has_more", False) and self._rows)
+        button.setVisible(visible)
+        if visible and getattr(self, "_page_size", 0):
+            button.setText(f"Carregar mais (+{self._page_size})")
+        else:
+            button.setText("Carregar mais")
 
     def selected_record(self) -> dict | None:
         row_index = self.table.selected_row()
@@ -310,9 +451,10 @@ class AppSheetTableView(QWidget):
         workbook = Workbook()
         sheet = workbook.active
         sheet.title = "Estoque filtrado"
-        sheet.append(self._columns)
+        columns = self._report_columns()
+        sheet.append(columns)
         for row in rows:
-            sheet.append([row.get(column, "") for column in self._columns])
+            sheet.append([row.get(column, "") for column in columns])
         sheet.freeze_panes = "A2"
         sheet.auto_filter.ref = sheet.dimensions
         for cells in sheet.columns:
@@ -320,6 +462,72 @@ class AppSheetTableView(QWidget):
             sheet.column_dimensions[cells[0].column_letter].width = width
         workbook.save(path)
         return len(rows)
+
+    def _export_pdf_dialog(self):
+        path, _selected_filter = QFileDialog.getSaveFileName(
+            self,
+            "Exportar relatório de estoque",
+            "relatorio_estoque.pdf",
+            "PDF (*.pdf)",
+        )
+        if not path:
+            return
+        if not path.lower().endswith(".pdf"):
+            path += ".pdf"
+        count = self.export_to_pdf(path)
+        QMessageBox.information(self, "Estoque", f"PDF gerado com {count} lote(s).")
+
+    def export_to_pdf(self, path: str) -> int:
+        from app.services.simple_pdf_service import SimplePdfDocument
+
+        rows = self._filtered_rows()
+        sort_column, ascending = self._current_sort()
+        rows = sort_rows(rows, sort_column, table_def=self._table_def, ascending=ascending)
+        columns = self._report_columns()
+        doc = SimplePdfDocument("Relatorio de estoque", pagesize=(842, 595))
+        doc.heading("Relatorio de estoque")
+        doc.key_values(
+            [
+                ("Lotes", len(rows)),
+                ("Peso recebido", _format_weight_sum(rows, "Peso Recebido")),
+                ("Peso atual", _format_weight_sum(rows, "Peso Atual")),
+                ("Peso expedido", _format_weight_sum(rows, "Peso Expedido")),
+            ]
+        )
+        doc.section("Lotes filtrados")
+        doc.table(columns, [[row.get(column, "") for column in columns] for row in rows], limit=len(rows))
+        doc.save(path)
+        return len(rows)
+
+    def _report_columns(self) -> list[str]:
+        if self._inventory_mode:
+            preferred = [
+                "Lote",
+                "NF",
+                "Nome Cliente",
+                "Produto",
+                "Material",
+                "Tipo Estoque",
+                "Peso Recebido",
+                "Peso Atual",
+                "Peso Expedido",
+                "Status Operacional",
+                "Status Fiscal",
+                "Localizacao Atual",
+                "Carregamento",
+                "Transporte Entrada",
+                "Transporte Saida",
+                "Data Recebimento",
+                "Data Expedicao",
+                "Ultimo Evento",
+                "SapRef",
+            ]
+            return [column for column in preferred if column in self._all_columns] + [
+                column
+                for column in self._all_columns
+                if column not in preferred and not str(column).startswith("_")
+            ]
+        return list(self._columns)
 
     def _rebuild_sort_and_group_combos(self):
         self._updating_controls = True
@@ -371,7 +579,23 @@ class AppSheetTableView(QWidget):
         self._updating_controls = False
 
     def _filtered_rows(self) -> list[dict]:
-        rows = self.filter_bar.apply_to_rows(self._rows)
+        # Resultado ja veio filtrado do Neon: nao reaplica o painel (evita mismatch).
+        if self._server_filtered:
+            rows = list(self._rows)
+            # Rede de seguranca: se o painel ainda tem filtros ativos e o
+            # servidor devolveu a base quase inteira (predicados perdidos),
+            # reaplica na UI sobre as linhas de exibicao.
+            panel = self.active_filter_panel()
+            if panel is not None:
+                filters = panel.selected_filters()
+                if panel._has_active_filters(filters):
+                    rows = panel.apply_to_rows(rows)
+        else:
+            panel = self.active_filter_panel()
+            if panel is not None:
+                rows = panel.apply_to_rows(self._rows)
+            else:
+                rows = self.filter_bar.apply_to_rows(self._rows)
         needle = self.search.text().strip().lower()
         if needle:
             rows = [
@@ -381,6 +605,19 @@ class AppSheetTableView(QWidget):
                 in " ".join(str(v).lower() for v in row.values() if v not in (None, ""))
             ]
         return rows
+
+    def _on_filters_toggled(self, checked: bool):
+        panel = self.active_filter_panel()
+        if panel is not None:
+            panel.setVisible(bool(checked))
+        self.filters_toggle.setText("Ocultar filtros" if checked else "Filtros")
+
+    def _on_advanced_filters_changed(self):
+        """Aplicar filtros dispara consulta (mesma dinamica do estoque)."""
+        if self._advanced_filter_mode:
+            self.inventory_query_requested.emit()
+            return
+        self._apply_filter()
 
     def _current_sort(self) -> tuple[str | None, bool]:
         column = self.sort_column_combo.currentData()
@@ -434,7 +671,12 @@ class AppSheetTableView(QWidget):
             if len(rendered_rows) < len(rows)
             else ""
         )
-        self.count_label.setText(f"{len(rows)} registro(s){suffix}")
+        summary = f"{len(rows)} registro(s){suffix}"
+        if getattr(self, "_has_more", False):
+            summary += " · ha mais no Neon"
+        if self._inventory_mode:
+            summary += f" · Peso atual: {_format_weight_sum(rows, 'Peso Atual')} kg"
+        self.count_label.setText(summary)
 
     def _render_grouped(self):
         rows = self._filtered_rows()
@@ -460,7 +702,10 @@ class AppSheetTableView(QWidget):
             item.setData(Qt.UserRole, label)
             self.group_list.addItem(item)
         self.group_list.setCurrentRow(0)
-        self.count_label.setText(f"{len(rows)} registro(s) · {len(groups)} grupo(s)")
+        summary = f"{len(rows)} registro(s) · {len(groups)} grupo(s)"
+        if self._inventory_mode:
+            summary += f" · Peso atual: {_format_weight_sum(rows, 'Peso Atual')} kg"
+        self.count_label.setText(summary)
 
     def _on_group_selected(self, current: QListWidgetItem | None, _previous=None):
         if current is None:
@@ -529,7 +774,7 @@ class AppSheetTableView(QWidget):
         for row_index, row in enumerate(rows):
             button = QPushButton("Atualizar")
             button.setObjectName("SecondaryButton")
-            if self._action_table_name in {"Notas Fiscais Transporte", "Entradas"}:
+            if self._action_table_name == "Notas Fiscais Transporte":
                 button.setToolTip("Atualiza esta NF usando SAP/Fiori e XML quando houver chave.")
             else:
                 button.setToolTip("Atualiza este lote consultando as bases e o SAP/Fiori.")
@@ -817,7 +1062,7 @@ class AppSheetPlaceholderView(QWidget):
         layout.setContentsMargins(24, 24, 24, 24)
         self.title_label = QLabel(title or "View em construção")
         self.title_label.setObjectName("AppSheetViewTitle")
-        hint = QLabel("Esta view do AppSheet será refinada na próxima iteração.")
+        hint = QLabel("Esta view do Expedire sera refinada na proxima iteracao.")
         hint.setObjectName("AppSheetMuted")
         layout.addWidget(self.title_label)
         layout.addWidget(hint)

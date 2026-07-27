@@ -75,7 +75,7 @@ class ManagementEntradaImportDialog(QDialog):
         entradas_row = QHBoxLayout()
         entradas_row.addWidget(self.entradas_edit, 1)
         entradas_row.addWidget(self.entradas_button)
-        form.addRow("Entradas", entradas_row)
+        form.addRow("Recebimentos", entradas_row)
 
         self.descargas_edit = QLineEdit()
         self.descargas_edit.setPlaceholderText("Arquivo exportado (.xlsx ou .csv)")
@@ -138,7 +138,7 @@ class ManagementEntradaImportDialog(QDialog):
             QMessageBox.warning(
                 self,
                 "Dados inválidos",
-                "Informe o arquivo da planilha de Entradas.",
+                "Informe o arquivo da planilha de recebimentos.",
             )
             return
         if not descargas_source:

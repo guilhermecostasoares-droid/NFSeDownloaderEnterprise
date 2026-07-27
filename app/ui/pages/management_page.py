@@ -857,7 +857,7 @@ class ManagementPage(QWidget):
             self.refresh()
             QMessageBox.information(
                 self,
-                "Entradas importadas",
+                "Recebimentos importados",
                 (
                     f"{stats['descargas_filtered']} descarga(s) no filtro "
                     f"({stats['descarga_ids']} ID(s)).\n"

@@ -17,6 +17,7 @@ htmlcov/
 venv/
 .env
 .env.*
+!.env.example
 
 # ==========================
 # Configuração local
@@ -44,6 +45,7 @@ database/
 # ==========================
 downloads/
 reports/
+outputs/
 *.pfx
 *.p12
 
@@ -62,6 +64,7 @@ temp/
 .tmp/
 *.inspect.ndjson
 tools/node_modules/
+scripts/node_modules/
 
 # ==========================
 # IDE

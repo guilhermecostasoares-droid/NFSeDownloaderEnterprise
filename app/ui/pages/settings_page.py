@@ -237,7 +237,17 @@ class SettingsPage(QWidget):
 
         self.sap_api_enabled = QCheckBox("Ativar integracao por API")
         self.sap_api_enabled.setChecked(bool(sap_terminal.get("enabled", False)))
+        self.sap_api_enabled.setToolTip(
+            "Mantenha desligado ate receber habilitacao de usuario/credenciais AM. "
+            "A UI de reconciliacao funciona mesmo com a flag desligada."
+        )
         sap_form.addRow(self.sap_api_enabled)
+        sap_hint = QLabel(
+            "Sprint 2: use Metodologias > Reconciliacao SAP / Operacoes Fiori para acompanhar "
+            "o status. Nao ative a API sem perfil liberado pela AM."
+        )
+        sap_hint.setWordWrap(True)
+        sap_form.addRow(sap_hint)
 
         self.sap_api_environment = QComboBox()
         self.sap_api_environment.addItem("Homologacao", "homologacao")

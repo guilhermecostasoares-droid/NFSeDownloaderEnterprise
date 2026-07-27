@@ -29,7 +29,7 @@ DATETIME_EXTRA_NAME_RE = re.compile(
     r"(datahora|dataprevista|dataagendamento|horachegada|iniciooperacao|fimoperacao|liberacao)",
     re.IGNORECASE,
 )
-TIME_NAME_RE = re.compile(r"\bhora\b|^horario$|^horÃ¡rio$", re.IGNORECASE)
+TIME_NAME_RE = re.compile(r"\bhora\b|^horario$|^horário$", re.IGNORECASE)
 DATE_NAME_RE = re.compile(
     r"^(data\b|.*\bdata\b|vencimento\b|disponibilidade\b|campo\s*livre\s*1|campolivre1|"
     r"data\s+prevista|data\s+agendamento)",
@@ -40,11 +40,14 @@ NUMBER_NAME_RE = re.compile(
     r"n[uú]mero|_rownumber)",
     re.IGNORECASE,
 )
-COLOR_NAME_RE = re.compile(r"^(cor|color|statuscor)$", re.IGNORECASE)
+COLOR_NAME_RE = re.compile(
+    r"^(cor|color|statuscor|cor\s+execu[cç][aã]o|cor\s+etiqueta.*)$",
+    re.IGNORECASE,
+)
 EMAIL_NAME_RE = re.compile(r"e-?mail", re.IGNORECASE)
 IMAGE_NAME_RE = re.compile(r"(imagem|image|foto|photo|fotograf)", re.IGNORECASE)
 FILE_NAME_RE = re.compile(
-    r"(arquivo|anexo|evid[eÃª]ncia|documento|pdf|xml|dut|crlv)",
+    r"(arquivo|anexo|evid[eê]ncia|documento|pdf|xml|dut|crlv)",
     re.IGNORECASE,
 )
 
@@ -123,9 +126,7 @@ def resolve_appsheet_type(
         lowered = {v.lower() for v in enums}
         if lowered <= YESNO_TOKENS or lowered == {"y", "n"}:
             return ColumnTypeInfo(AppSheetType.YES_NO, enum_values=enums)
-        if COLOR_NAME_RE.match(name) or all(
-            v.lower() in COLOR_MAP or v.lower() in {"purple", "roxo"} for v in enums
-        ):
+        if COLOR_NAME_RE.match(name):
             return ColumnTypeInfo(AppSheetType.COLOR, enum_values=enums)
         return ColumnTypeInfo(AppSheetType.ENUM, enum_values=enums)
 

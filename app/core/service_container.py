@@ -205,12 +205,14 @@ class ServiceContainer:
     def equipment_governance_service(self):
 
         if self._equipment_governance_service is None:
+            from app.services.appsheet.terminal_backend import build_terminal_cache
             from app.services.equipment_governance_service import EquipmentGovernanceService
 
             self._equipment_governance_service = EquipmentGovernanceService(
                 self.config.all(),
                 audit_service=self.audit_service,
                 database=self.database,
+                cache=build_terminal_cache(self.config.all(), database=self.database),
             )
 
         return self._equipment_governance_service

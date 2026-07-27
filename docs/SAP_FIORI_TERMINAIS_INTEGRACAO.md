@@ -1,4 +1,4 @@
-# Integracao SAP Fiori - Interfaces dos Terminais
+﻿# Integracao SAP Fiori - Interfaces dos Terminais
 
 Fonte analisada: `C:\Users\user\Downloads\Interfaces dos Terminais.pdf`.
 
@@ -49,7 +49,7 @@ Esses valores devem ficar em configuracao local por unidade.
 
 O projeto ja possui duas frentes relacionadas:
 
-- `app/services/appsheet/terminal_service.py`: operacoes e cache das tabelas do Terminal/AppSheet/Sheets.
+- `app/services/appsheet/terminal_service.py`: operacoes e cache das tabelas do Terminal Expedire no Neon.
 - `app/automation/sap/upload_service.py`: automacao via Playwright do Portal Logistica para anexar XML/PDF de NFS-e.
 
 A nova API deve entrar como uma terceira camada, independente da automacao visual:
@@ -58,17 +58,17 @@ A nova API deve entrar como uma terceira camada, independente da automacao visua
 2. Um servico de sincronizacao monta itens `SapTerminalItem` a partir das tabelas canonicas.
 3. `SapTerminalApiClient` envia `R`, `E` e `B` para o SAP.
 4. A resposta `OK/NOK` atualiza status local e auditoria.
-5. A operacao `C` pode reconciliar o status SAP em telas como `Transportes SIGOT`, `Estoque Atual` e detalhes de NF/lote.
+5. A operacao `C` pode reconciliar o status SAP em telas como `Transportes Terminal`, `Estoque Atual` e detalhes de NF/lote.
 
 ## Mapeamento inicial de dados
 
-| SAP | Expedire/AppSheet provavel |
+| SAP | Expedire provavel |
 | --- | --- |
-| `NotaFiscal` | `Entradas[NF]`, `Entradas[Row Id]`, `Notas Fiscais Transporte` |
-| `Transporte` | `Transportes[TransporteId]`, `Transportes SIGOT[Transporte]`, `Agendamentos[Transporte]`, `Descarga[Transporte]` |
+| `NotaFiscal` | `Notas Fiscais Transporte`, `Notas Fiscais`, `Base de Lotes[Número NF]` |
+| `Transporte` | `Transportes[TransporteId]`, `Transportes Terminal[Transporte]`, `Agendamentos[Transporte]` |
 | `Placa` | `Cavalo`, `Carreta`, `Veiculos[Placa]` conforme operacao |
-| `Material` | `Base de Lotes[Material]`, `Entrada de lotes[Material]` |
-| `Lote` | `Base de Lotes[Lote]`, `Entrada de lotes[Lotes]`, `Coleta Saida[Lotes]` |
+| `Material` | `Base de Lotes[Material]` |
+| `Lote` | `Base de Lotes[Lote]`, `Eventos do Lote[Lote]` |
 | `Quantidade` | `PesoLote`, `Quantidade`, `Peso Lote` |
 | `AgRe` | origem fiscal AG/RE ja usada nas visoes de estoque |
 | `Bloquear`, `MotivoBloqueio`, `Observacao` | avarias, bloqueios ou status operacional do lote |

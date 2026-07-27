@@ -13,6 +13,7 @@ class Sidebar(QFrame):
 
     MENUS = [
         ("MENU", "Menu Principal", "main_menu"),
+        ("IN", "Inputs", "inputs"),
         ("CFG", "Configurações", "settings"),
         ("INFO", "Sobre", "about"),
     ]
@@ -60,7 +61,7 @@ class Sidebar(QFrame):
 
         layout.addStretch()
 
-        self.version = QLabel("v0.4 SIGOT")
+        self.version = QLabel("Expedire 2026")
         self.version.setAlignment(Qt.AlignmentFlag.AlignLeft)
         self.version.setObjectName("SidebarVersion")
 

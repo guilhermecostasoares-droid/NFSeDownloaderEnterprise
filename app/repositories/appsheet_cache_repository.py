@@ -1,10 +1,23 @@
-"""Cache local SQLite das tabelas AppSheet (leitura rápida)."""
+"""Cache local SQLite das tabelas do Terminal Expedire (leitura rapida)."""
 
 from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
 from typing import Any
+
+# Tabelas cuja coluna generica de prioridade (ex.: "Lote") nao e unica por
+# linha, exigindo o uso explicito da chave real da tabela na hora de gerar o
+# row_key. Sem isso, varios eventos do mesmo lote colidem no cache (o ultimo
+# sobrescreve os anteriores) e a exclusao por EventoId nunca encontra a linha
+# gravada, pois o row_key usado na insercao nao bate com o usado na remocao.
+_TABLE_ROW_KEY_PRIORITY: dict[str, tuple[str, ...]] = {
+    "Eventos do Lote": ("EventoId",),
+    "Transportes do Lote": ("LoteTransporteId",),
+    "Notas Fiscais do Lote": ("LoteNotaFiscalId",),
+    "TransporteMotoristas": ("TransporteMotoristaId",),
+    "TransporteVeiculos": ("TransporteVeiculoId",),
+}
 
 
 class AppSheetCacheRepository:
@@ -38,15 +51,28 @@ class AppSheetCacheRepository:
             "message": row["message"] or "",
         }
 
-    def list_rows(self, table_name: str, *, limit: int | None = None) -> list[dict[str, Any]]:
+    def list_rows(
+        self,
+        table_name: str,
+        *,
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
         sql = (
             "SELECT payload FROM appsheet_cache_rows "
             "WHERE table_name = ? ORDER BY row_key"
         )
         params: list[Any] = [table_name]
+        skip = max(0, int(offset or 0))
         if limit is not None:
             sql += " LIMIT ?"
             params.append(int(limit))
+            if skip:
+                sql += " OFFSET ?"
+                params.append(skip)
+        elif skip:
+            sql += " LIMIT -1 OFFSET ?"
+            params.append(skip)
         rows = self.db.query(sql, tuple(params))
         result: list[dict[str, Any]] = []
         for row in rows:
@@ -57,6 +83,111 @@ class AppSheetCacheRepository:
             if isinstance(payload, dict):
                 result.append(payload)
         return result
+
+    def distinct_values(
+        self,
+        table_name: str,
+        columns: tuple[str, ...],
+        *,
+        limit: int = 5000,
+    ) -> list[str]:
+        """Valores distintos a partir do cache local (todas as linhas)."""
+        rows = self.list_rows(table_name, limit=None)
+        values: list[str] = []
+        seen: set[str] = set()
+        for row in rows:
+            for column in columns:
+                text = str(row.get(column) or "").strip()
+                if not text:
+                    continue
+                key = text.casefold()
+                if key in seen:
+                    break
+                seen.add(key)
+                values.append(text)
+                break
+            if len(values) >= int(limit):
+                break
+        values.sort(key=str.casefold)
+        return values
+
+    def list_rows_filtered(
+        self,
+        table_name: str,
+        *,
+        predicates: list[dict[str, Any]] | None = None,
+        search_text: str = "",
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> list[dict[str, Any]]:
+        """Fallback local: filtra em memoria apos list_rows (SQLite)."""
+        rows = self.list_rows(table_name, limit=None)
+        needle = str(search_text or "").strip().casefold()
+        skip = max(0, int(offset or 0))
+        result: list[dict[str, Any]] = []
+        matched = 0
+        for row in rows:
+            if needle:
+                blob = " ".join(
+                    str(v).casefold() for v in row.values() if v not in (None, "")
+                )
+                if needle not in blob:
+                    continue
+            if predicates and not self._row_matches_predicates(row, predicates):
+                continue
+            if matched < skip:
+                matched += 1
+                continue
+            matched += 1
+            result.append(row)
+            if limit is not None and len(result) >= int(limit):
+                break
+        return result
+
+    @staticmethod
+    def _row_matches_predicates(
+        row: dict[str, Any], predicates: list[dict[str, Any]]
+    ) -> bool:
+        from datetime import date, datetime
+
+        for pred in predicates:
+            op = str(pred.get("op") or "")
+            columns = tuple(pred.get("columns") or ())
+            values = [str(row.get(col) or "").strip() for col in columns]
+            values = [v for v in values if v]
+            if op == "eq":
+                expected = str(pred.get("value") or "").strip().casefold()
+                if expected and not any(v.casefold() == expected for v in values):
+                    return False
+            elif op == "in":
+                wanted = {
+                    str(item or "").strip().casefold()
+                    for item in (pred.get("values") or [])
+                    if str(item or "").strip()
+                }
+                if wanted and not any(v.casefold() in wanted for v in values):
+                    return False
+            elif op in {"contains", "any_contains"}:
+                needle = str(pred.get("value") or "").strip().casefold()
+                if needle and not any(needle in v.casefold() for v in values):
+                    return False
+            elif op == "date_range":
+                start = pred.get("start")
+                end = pred.get("end")
+                parsed: date | None = None
+                for raw in values:
+                    try:
+                        parsed = datetime.strptime(raw[:10], "%d/%m/%Y").date()
+                        break
+                    except ValueError:
+                        continue
+                if parsed is None:
+                    return False
+                if start is not None and parsed < start:
+                    return False
+                if end is not None and parsed > end:
+                    return False
+        return True
 
     def search_rows(
         self,
@@ -86,7 +217,7 @@ class AppSheetCacheRepository:
         limit: int | None = None,
     ) -> list[dict[str, Any]]:
         row_keys = [
-            self._row_key(key, index)
+            self._row_key(key, index, table_name)
             for index, key in enumerate(keys)
             if isinstance(key, dict) and key
         ]
@@ -115,6 +246,61 @@ class AppSheetCacheRepository:
         filtered = self._filter_payloads_by_keys(candidates, keys)
         return filtered[: int(limit)] if limit is not None else filtered
 
+    def find_rows_by_values(
+        self,
+        table_name: str,
+        columns: tuple[str, ...] | list[str],
+        values: Any,
+        *,
+        limit: int | None = None,
+        match: str = "exact",
+    ) -> list[dict[str, Any]]:
+        """Busca linhas pelas colunas informadas, sem varrer a tabela inteira no Python.
+
+        match='exact'    → igualdade (case-insensitive)
+        match='contains' → substring (para listas tipo "TR-1, TR-9")
+        """
+        source_columns = [str(column).strip() for column in (columns or ()) if str(column).strip()]
+        needles = [
+            str(value or "").strip()
+            for value in (values or [])
+            if str(value or "").strip()
+        ]
+        # Preserve order, drop duplicates.
+        needles = list(dict.fromkeys(needles))
+        if not source_columns or not needles:
+            return []
+
+        mode = str(match or "exact").strip().casefold()
+        where_parts: list[str] = []
+        parameters: list[Any] = [table_name]
+        for column in source_columns:
+            json_path = self._json_extract_path(column)
+            extracted = f"COALESCE(json_extract(payload, '{json_path}'), '')"
+            if mode == "contains":
+                for needle in needles:
+                    where_parts.append(f"{extracted} LIKE ?")
+                    parameters.append(f"%{needle}%")
+            else:
+                placeholders = ", ".join("?" for _ in needles)
+                where_parts.append(f"LOWER({extracted}) IN ({placeholders})")
+                parameters.extend(needle.casefold() for needle in needles)
+
+        sql = (
+            "SELECT payload FROM appsheet_cache_rows "
+            f"WHERE table_name = ? AND ({' OR '.join(where_parts)}) "
+            "ORDER BY row_key"
+        )
+        if limit is not None:
+            sql += " LIMIT ?"
+            parameters.append(int(limit))
+        return self._decode_payload_rows(self.db.query(sql, tuple(parameters)))
+
+    @staticmethod
+    def _json_extract_path(column: str) -> str:
+        escaped = str(column).replace("\\", "\\\\").replace('"', '\\"')
+        return f'$."{escaped}"'
+
     def replace_table(self, table_name: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
         synced_at = self._now()
         with self.db.transaction() as cursor:
@@ -125,7 +311,7 @@ class AppSheetCacheRepository:
             batch = []
             seen_keys: dict[str, int] = {}
             for index, row in enumerate(rows):
-                row_key = self._row_key(row, index)
+                row_key = self._row_key(row, index, table_name)
                 repeat = seen_keys.get(row_key, 0)
                 seen_keys[row_key] = repeat + 1
                 if repeat:
@@ -164,7 +350,7 @@ class AppSheetCacheRepository:
             return
         with self.db.transaction() as cursor:
             for index, row in enumerate(rows):
-                row_key = self._row_key(row, index)
+                row_key = self._row_key(row, index, table_name)
                 cursor.execute(
                     """
                     INSERT INTO appsheet_cache_rows(table_name, row_key, payload)
@@ -195,31 +381,53 @@ class AppSheetCacheRepository:
     def delete_rows(self, table_name: str, keys: list[dict[str, Any]]) -> None:
         if not keys:
             return
+        missed_keys: list[dict[str, Any]] = []
         with self.db.transaction() as cursor:
             for index, key_row in enumerate(keys):
-                row_key = self._row_key(key_row, index)
+                row_key = self._row_key(key_row, index, table_name)
                 cursor.execute(
                     "DELETE FROM appsheet_cache_rows WHERE table_name = ? AND row_key = ?",
                     (table_name, row_key),
                 )
-                # also try matching by scanning if key shape differs
-            count_row = cursor.execute(
-                "SELECT COUNT(*) AS total FROM appsheet_cache_rows WHERE table_name = ?",
-                (table_name,),
-            ).fetchone()
-            total = int(count_row[0] if count_row else 0)
-            cursor.execute(
-                """
-                UPDATE appsheet_cache_meta
-                SET row_count = ?, synced_at = ?
-                WHERE table_name = ?
-                """,
-                (
-                    total,
-                    self._now(),
-                    table_name,
-                ),
-            )
+                if not cursor.rowcount:
+                    missed_keys.append(key_row)
+            self._sync_meta_row_count(cursor, table_name)
+        if missed_keys:
+            self._delete_rows_by_payload_fallback(table_name, missed_keys)
+
+    def _delete_rows_by_payload_fallback(
+        self, table_name: str, missed_keys: list[dict[str, Any]]
+    ) -> None:
+        # Linhas antigas podem ter sido gravadas com um row_key calculado por
+        # outra coluna (ex.: antes de um ajuste na prioridade da chave real da
+        # tabela). Localiza pelo conteudo e remove pelo row_key atual.
+        candidates = self.list_rows(table_name, limit=None)
+        matches = self._filter_payloads_by_keys(candidates, missed_keys)
+        if not matches:
+            return
+        with self.db.transaction() as cursor:
+            for match_index, match in enumerate(matches):
+                match_key = self._row_key(match, match_index, table_name)
+                cursor.execute(
+                    "DELETE FROM appsheet_cache_rows WHERE table_name = ? AND row_key = ?",
+                    (table_name, match_key),
+                )
+            self._sync_meta_row_count(cursor, table_name)
+
+    def _sync_meta_row_count(self, cursor, table_name: str) -> None:
+        count_row = cursor.execute(
+            "SELECT COUNT(*) AS total FROM appsheet_cache_rows WHERE table_name = ?",
+            (table_name,),
+        ).fetchone()
+        total = int(count_row[0] if count_row else 0)
+        cursor.execute(
+            """
+            UPDATE appsheet_cache_meta
+            SET row_count = ?, synced_at = ?
+            WHERE table_name = ?
+            """,
+            (total, self._now(), table_name),
+        )
 
     def mark_error(self, table_name: str, message: str) -> None:
         self.db.execute(
@@ -281,12 +489,29 @@ class AppSheetCacheRepository:
         return str(value or "").strip().casefold()
 
     @staticmethod
-    def _row_key(row: dict[str, Any], index: int) -> str:
+    def _row_key(row: dict[str, Any], index: int, table_name: str = "") -> str:
+        for column in _TABLE_ROW_KEY_PRIORITY.get(table_name, ()):
+            value = row.get(column)
+            if value not in (None, ""):
+                return f"{column}:{value}"
         for column in (
             "FotoId",
             "NotaFiscalId",
+            "AgendamentoEventoId",
+            "AgendamentoId",
+            "JanelaId",
+            "TransporteId",
+            "TransporteMotoristaId",
+            "TransporteVeiculoId",
             "VeiculoId",
             "ColetaId",
+            "LoteTransporteId",
+            "LoteNotaFiscalId",
+            "LoteId",
+            "Lote",
+            "AnomaliaId",
+            "ImagemAnomaliaId",
+            "ReclassificacaoId",
             "ManutencaoId",
             "HomologacaoId",
             "InspecaoId",
@@ -304,11 +529,11 @@ class AppSheetCacheRepository:
             "ChaveRecepcao",
             "ChaveSaida",
             "EventoId",
-            "TransporteId",
             "SaidaId",
             "SapRef",
             "Lote",
             "Transporte",
+            "Transportes",
             "TransporteSaida",
             "Lotes",
             "LoteColetado",

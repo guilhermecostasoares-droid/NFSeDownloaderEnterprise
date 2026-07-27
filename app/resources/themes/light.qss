@@ -570,6 +570,50 @@ Filter Panel
     border-color: #a5d6a7;
 }
 
+#ProgramacaoEmptyLabel {
+    color: #b45309;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 24px;
+}
+
+#ProgramacaoHint, #ProgramacaoSectionTitle {
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+#ProgramacaoSectionTitle {
+    color: #0f172a;
+    font-size: 14px;
+    font-weight: 800;
+}
+
+#ProgramacaoDayHeader, #ProgramacaoMonthCell, #ProgramacaoGridCell,
+#ProgramacaoKanbanColumn {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+#ProgramacaoDayHeaderTitle, #ProgramacaoKanbanHeader, #ProgramacaoGridLane,
+#ProgramacaoGridHeader, #ProgramacaoGridCorner, #ProgramacaoMonthHeader {
+    color: #0f172a;
+    font-weight: 800;
+    font-size: 12px;
+}
+
+#ProgramacaoDayHeaderCount, #ProgramacaoMonthChip, #ProgramacaoMonthDay {
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+#ProgramacaoScroll {
+    border: none;
+    background: transparent;
+}
+
 #ScheduleScroll {
     background: #f8fafc;
     border: 1px solid #e2e8f0;
@@ -578,27 +622,27 @@ Filter Panel
 
 #AppSheetHeader {
     background: #ffffff;
-    border-bottom: 1px solid #e5e7eb;
-    min-height: 52px;
+    border-bottom: 1px solid #d8e2dc;
+    min-height: 58px;
 }
 
 #AppSheetBrand {
-    font-size: 15px;
-    font-weight: 700;
-    color: #1f2937;
-    min-width: 160px;
+    font-size: 16px;
+    font-weight: 900;
+    color: #0f1f19;
+    min-width: 170px;
 }
 
 #AppSheetSearch {
-    background: #f3f4f6;
-    border: 1px solid #e5e7eb;
-    border-radius: 20px;
-    padding: 8px 14px;
+    background: #f8fbf9;
+    border: 1px solid #cbd8d2;
+    border-radius: 8px;
+    padding: 8px 12px;
     min-height: 34px;
 }
 
 #AppSheetPrimaryButton {
-    background: #28a745;
+    background: #1f8a4c;
     color: white;
     border: none;
     border-radius: 8px;
@@ -607,7 +651,17 @@ Filter Panel
 }
 
 #AppSheetPrimaryButton:hover {
-    background: #218838;
+    background: #166c3a;
+}
+
+#AppSheetDataBadge {
+    background: #ecfdf3;
+    color: #126335;
+    border: 1px solid #b7e4c7;
+    border-radius: 8px;
+    padding: 7px 12px;
+    font-size: 11px;
+    font-weight: 900;
 }
 
 #AppSheetWarning {
@@ -617,27 +671,28 @@ Filter Panel
 }
 
 #AppSheetRail {
-    background: #ffffff;
-    border-right: 1px solid #e5e7eb;
+    background: #0f1f19;
+    border-right: 1px solid #18362b;
     outline: none;
 }
 
 #AppSheetRail::item {
-    padding: 8px 4px;
-    margin: 2px 6px;
-    border-radius: 18px;
-    color: #6b7280;
-    font-size: 9px;
-}
-
-#AppSheetRail::item:selected {
-    background: #e8f5e9;
-    color: #1b5e20;
+    padding: 10px 8px;
+    margin: 3px 8px;
+    border-radius: 8px;
+    color: #cbd8d2;
+    font-size: 12px;
     font-weight: 700;
 }
 
+#AppSheetRail::item:selected {
+    background: #1f8a4c;
+    color: #ffffff;
+    font-weight: 900;
+}
+
 #AppSheetContent {
-    background: #f5f7f6;
+    background: #f4f6f8;
 }
 
 #AppSheetSectionTitle {
@@ -648,7 +703,7 @@ Filter Panel
 
 #AppSheetGalleryCard {
     background: #ffffff;
-    border: 1px solid #e5e7eb;
+    border: 1px solid #dfe5ec;
     border-radius: 8px;
     font-size: 13px;
     font-weight: 600;
@@ -659,6 +714,18 @@ Filter Panel
 #AppSheetGalleryCard:hover {
     border-color: #28a745;
     background: #f0fdf4;
+}
+
+#AppSheetViewTitle {
+    font-size: 20px;
+    font-weight: 900;
+    color: #101828;
+}
+
+#AppSheetMuted, #AppSheetStatus {
+    color: #667085;
+    font-size: 12px;
+    font-weight: 800;
 }
 
 /* ===========================
@@ -773,7 +840,7 @@ QLabel {
     font-weight: 800;
 }
 
-#MainMenuPage, #TerminalPage, #TerminalSchedulePage, #TerminalAppSheetPage {
+#MainMenuPage, #TerminalPage, #TerminalSchedulePage, #TerminalAppSheetPage, #ExpedireInputsPage {
     background: #f4f6f8;
 }
 
@@ -876,4 +943,148 @@ QHeaderView::section {
     border: none;
     padding: 8px;
     font-weight: 800;
+}
+
+#InputTemplateList {
+    background: #ffffff;
+    border: 1px solid #dfe5ec;
+    border-radius: 8px;
+    padding: 8px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+#InputTemplateList::item {
+    min-height: 42px;
+    border-radius: 8px;
+    padding: 6px 10px;
+}
+
+#InputTemplateList::item:selected {
+    background: #ecfdf3;
+    color: #126335;
+}
+
+#InputDetailPanel {
+    background: #ffffff;
+    border: 1px solid #dfe5ec;
+    border-radius: 8px;
+}
+
+#InputTag {
+    color: #16824a;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 1px;
+}
+
+#InputTitle {
+    color: #101828;
+    font-size: 22px;
+    font-weight: 900;
+}
+
+#InputDescription, #InputStatus {
+    color: #667085;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+#PrimaryButton {
+    background: #1f8a4c;
+    color: #ffffff;
+    border: 1px solid #1f8a4c;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-weight: 900;
+}
+
+#PrimaryButton:hover {
+    background: #166f3c;
+    border-color: #166f3c;
+}
+
+/*=========================================================
+BI Dashboards (estoque / transportes)
+=========================================================*/
+
+#BiDashboardPage {
+    background: #f4f7f5;
+}
+
+#BiDashboardTitle {
+    font-size: 22px;
+    font-weight: 900;
+    color: #166c3a;
+}
+
+#BiDashboardSubtitle {
+    font-size: 12px;
+    font-weight: 600;
+    color: #5c6778;
+}
+
+#BiFilterSidebar {
+    background: #ffffff;
+    border: 1px solid #d7e5db;
+    border-radius: 12px;
+}
+
+#BiSidebarBrand {
+    background: #1f8a4c;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 900;
+    border-radius: 18px;
+    padding: 10px 12px;
+    margin-bottom: 4px;
+}
+
+#BiPanelTitle {
+    font-size: 13px;
+    font-weight: 900;
+    color: #166c3a;
+}
+
+#BiPanelMuted, #BiFilterLabel {
+    font-size: 11px;
+    font-weight: 700;
+    color: #667085;
+}
+
+#BiStatusChecklist {
+    background: #f7fbf8;
+    border: 1px solid #d7e5db;
+    border-radius: 10px;
+}
+
+#BiGreenTable {
+    background: #ffffff;
+    border: 1px solid #cfe0d4;
+    border-radius: 10px;
+}
+
+#BiGreenTableTitle {
+    background: #1f8a4c;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 900;
+    border-top-left-radius: 10px;
+    border-top-right-radius: 10px;
+}
+
+#BiGreenTableWidget {
+    background: #ffffff;
+    alternate-background-color: #f3faf5;
+    gridline-color: #d7e5db;
+    selection-background-color: #d9f0e1;
+    selection-color: #14532d;
+}
+
+#BiGreenTableWidget QHeaderView::section {
+    background: #166c3a;
+    color: #ffffff;
+    font-weight: 800;
+    border: 1px solid #14532d;
+    padding: 6px;
 }

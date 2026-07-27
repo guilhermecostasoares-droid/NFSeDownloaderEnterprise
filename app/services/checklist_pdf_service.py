@@ -1,4 +1,4 @@
-"""Gera PDFs arquivaveis de checklists operacionais SIGOT."""
+"""Gera PDFs arquivaveis de checklists operacionais do Expedire."""
 
 from __future__ import annotations
 
@@ -130,7 +130,7 @@ class ChecklistPdfService:
             )
         )
         story.append(Spacer(1, 4 * mm))
-        story.append(self._section("2 - Requisitos minimos para operacao"))
+        story.append(self._section("2 - Requisitos minimos para carregamento/veiculo"))
         story.append(
             self._check_table(
                 (
@@ -175,7 +175,22 @@ class ChecklistPdfService:
             )
         )
         story.append(Spacer(1, 5 * mm))
-        story.append(self._section("5 - Liberacao e observacoes"))
+        story.append(self._section("5 - Requisitos minimos para liberacao do material"))
+        story.append(
+            self._check_table(
+                (
+                    "Rolos livres de avarias ou irregularidades",
+                    "Rolos devidamente identificados (etiquetas e lacres)",
+                    "Rolos destinados ao(s) cliente(s) das notas fiscais",
+                    "Protecoes entre os rolos (madeira, borracha, etc.)",
+                    "Carga amarrada e travada (cintas NBR 15883)",
+                    "Veiculo liberado para realizacao da viagem",
+                ),
+                checklists or [],
+            )
+        )
+        story.append(Spacer(1, 5 * mm))
+        story.append(self._section("6 - Liberacao e observacoes"))
         story.append(
             self._paragraph(
                 "Observacoes gerais: "
@@ -187,9 +202,9 @@ class ChecklistPdfService:
             self._kv_table(
                 (
                     ("Chegada", self._first(transport, "HoraChegada", "Hora Chegada")),
-                    ("Inicio", self._first(transport, "InicioOperacao", "Inicio Carregamento", "InÃ­cio Carregamento")),
+                    ("Inicio", self._first(transport, "InicioOperacao", "Inicio Carregamento", "Início Carregamento")),
                     ("Fim", self._first(transport, "FimOperacao", "Final Carregamento")),
-                    ("Liberacao", self._first(transport, "Liberacao", "LiberaÃ§Ã£o")),
+                    ("Liberacao", self._first(transport, "Liberacao", "Liberação")),
                     ("Conferente", self._first(transport, "ConferenteId", "Conferente")),
                     ("Operador", self._first(transport, "OperadorId", "Operador")),
                 ),
@@ -219,7 +234,7 @@ class ChecklistPdfService:
             or transport.get("TransporteId")
             or "sem_id",
         )
-        story = self._base_story(f"{spec.label.upper()} - SIGOT")
+        story = self._base_story(f"{spec.label.upper()} - EXPEDIRE")
         story.append(
             self._kv_table(
                 (

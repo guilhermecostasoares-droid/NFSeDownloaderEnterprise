@@ -23,6 +23,8 @@ class ApplicationManager:
 
         self.bridge = None
 
+        self._warmup_worker = None
+
         self.initialize()
 
     # =====================================================
@@ -38,7 +40,7 @@ class ApplicationManager:
 
         self._initialize_bridge()
         self._initialize_sap_terminal_events()
-
+        self._warmup_terminal()
         self._create_window()
 
     # =====================================================
@@ -69,6 +71,54 @@ class ApplicationManager:
 
     def _initialize_sap_terminal_events(self):
         self.container.sap_terminal_event_service.register()
+
+    def _warmup_terminal(self):
+        """Splash pós-login com aquecimento leve do Neon/cadastros/agenda."""
+        from PySide6.QtCore import QEventLoop
+
+        from app.ui.dialogs.startup_splash_dialog import StartupSplashDialog
+        from app.ui.workers.appsheet_worker import AppSheetWorker
+
+        if not self.container.terminal_controller.is_configured():
+            return
+
+        splash = StartupSplashDialog()
+        splash.set_progress(0, "Preparando o sistema…")
+        splash.show()
+        self.app.processEvents()
+
+        loop = QEventLoop()
+        controller = self.container.terminal_controller
+
+        def operation(progress):
+            return controller.warmup_startup(progress)
+
+        worker = AppSheetWorker(operation, parent=None, with_progress=True)
+        self._warmup_worker = worker
+
+        def on_progress(percent: int, message: str):
+            splash.set_progress(percent, message)
+            self.app.processEvents()
+
+        def on_failed(message: str):
+            splash.set_progress(100, f"Continuando sem aquecimento completo: {message}")
+            self.app.processEvents()
+            loop.quit()
+
+        def on_done(_result=None):
+            splash.set_progress(100, "Pronto")
+            self.app.processEvents()
+            loop.quit()
+
+        worker.progress.connect(on_progress)
+        worker.succeeded.connect(on_done)
+        worker.failed.connect(on_failed)
+        worker.finished_safe.connect(lambda: None)
+        worker.start()
+        loop.exec()
+        splash.close()
+        splash.deleteLater()
+        self._warmup_worker = None
 
     # =====================================================
 
@@ -112,10 +162,9 @@ class ApplicationManager:
                 controller.service.sync_table("Users", limit=500)
                 return controller.fetch_rows("Users", limit=500)
 
-            # O login usa diretamente a base local, sem inicializar clientes remotos.
-            from app.repositories.appsheet_cache_repository import AppSheetCacheRepository
+            from app.services.appsheet.terminal_backend import build_terminal_cache
 
-            cache = AppSheetCacheRepository(self.container.database)
+            cache = build_terminal_cache(self.container.config.all())
             return cache.list_rows("Users", limit=500)
 
         dialog = LoginDialog(self.container.config, users_loader=users_loader)

@@ -11,7 +11,7 @@ from app.ui.managers.theme_manager import ThemeManager
 
 
 class Header(QFrame):
-    VERSION = "v0.4 SIGOT"
+    VERSION = "Expedire 2026"
 
     def __init__(self):
         super().__init__()
@@ -33,7 +33,7 @@ class Header(QFrame):
         self.title = QLabel("Expedire Enterprise")
         self.title.setObjectName("HeaderTitle")
 
-        self.version = QLabel("SIGOT ArcelorMittal integrado")
+        self.version = QLabel("Operacao fiscal, logistica e estoque integrados")
         self.version.setObjectName("HeaderVersion")
 
         title_layout.addWidget(self.title)

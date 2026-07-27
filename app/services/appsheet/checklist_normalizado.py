@@ -1,4 +1,4 @@
-"""Checklist normalizado para consulta operacional SIGOT."""
+﻿"""Checklist normalizado para consulta operacional Expedire."""
 
 from __future__ import annotations
 
@@ -23,11 +23,6 @@ CHECKLIST_NORMALIZADO_COLUMNS: tuple[str, ...] = (
 )
 
 CHECKLIST_SOURCE_TABLES: tuple[tuple[str, str], ...] = (
-    ("CheckList Carregamento", "Carregamento"),
-    ("CheckList Carga", "Carga"),
-    ("CheckList descarga", "Descarga"),
-    ("CheckListUsina", "Usina"),
-    ("CheckListTSG", "TSG"),
     *((spec.table_name, spec.checklist_type) for spec in OPERATIONAL_CHECKLIST_SPECS),
 )
 

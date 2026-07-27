@@ -1,4 +1,4 @@
-import unittest
+﻿import unittest
 
 from app.services.appsheet.appsheet_views import (
     APPSHEET_VIEWS,
@@ -6,7 +6,7 @@ from app.services.appsheet.appsheet_views import (
     sync_tables_for_view,
     visible_appsheet_views,
 )
-from app.services.sigot_arcelormittal_standards import missing_sigot_views
+from app.services.expedire_terminal_standards import missing_terminal_views
 
 
 class AppSheetViewsCatalogTests(unittest.TestCase):
@@ -15,13 +15,14 @@ class AppSheetViewsCatalogTests(unittest.TestCase):
         self.assertEqual(APPSHEET_VIEWS[0].kind, "home")
 
     def test_visible_views_are_only_primary_workflows(self):
+        # Rail lateral vazia: navegacao pelos menus AMB; views seguem no catalogo.
         visible = [view.id for view in visible_appsheet_views()]
-        self.assertEqual(visible[0], "home")
-        self.assertIn("transportes_unificados", visible)
-        self.assertIn("estoque_atual", visible)
-        self.assertNotIn("janelas_carregamento", visible)
+        self.assertEqual(visible, [])
+        self.assertIsNotNone(get_view("home"))
+        self.assertIsNotNone(get_view("transportes_unificados"))
+        self.assertIsNotNone(get_view("estoque_atual"))
         self.assertNotIn("equipamentos_documentos", visible)
-        self.assertIsNotNone(get_view("janelas_carregamento"))
+        self.assertIsNone(get_view("janelas_carregamento"))
 
     def test_priority_views_exist(self):
         for view_id in (
@@ -29,25 +30,12 @@ class AppSheetViewsCatalogTests(unittest.TestCase):
             "programacoes",
             "cargas_programadas",
             "estoque_atual",
-            "transportes_sigot",
-            "coleta_saida_enxuta",
+            "transportes_terminal",
             "eventos_lote",
-            "cadastros",
             "usuarios",
             "transportes_carregamentos",
-            "transportes_descarga",
-            "fila_operacional",
-            "gestao_janelas",
-            "janelas_carregamento",
-            "janelas_descarga",
-            "movimentacoes_internas",
-            "inventarios_rotativos",
-            "controle_inventarios",
             "prioridades_materiais",
-            "produtos",
             "motoristas",
-            "cavalos",
-            "carretas",
             "transportadores",
             "clientes",
             "equipamentos",
@@ -61,23 +49,29 @@ class AppSheetViewsCatalogTests(unittest.TestCase):
             "equipamentos_movimentacoes",
             "checklist_normalizado",
             "checklist_operacional_entrada",
-            "checklist_operacional_saida",
             "checklist_operacional_veiculo",
-            "devolucoes_sigot",
-            "homologacao_sigot",
-            "requisitos_amb2026_sigot",
+            "homologacao_terminal",
+            "requisitos_amb2026_terminal",
         ):
             self.assertIsNotNone(get_view(view_id))
 
-    def test_sigot_arcelormittal_required_views_are_available(self):
+    def test_expedire_arcelormittal_required_views_are_available(self):
         available = {view.id for view in APPSHEET_VIEWS}
-        self.assertEqual(missing_sigot_views(available), set())
+        self.assertEqual(missing_terminal_views(available), set())
 
     def test_programacoes_is_calendar_after_home(self):
         self.assertEqual(APPSHEET_VIEWS[1].id, "programacoes")
         self.assertEqual(APPSHEET_VIEWS[1].kind, "calendar")
         self.assertEqual(APPSHEET_VIEWS[1].table, "Programações")
-        self.assertEqual(sync_tables_for_view(APPSHEET_VIEWS[1]), ["Programações"])
+        self.assertEqual(
+            sync_tables_for_view(APPSHEET_VIEWS[1]),
+            [
+                "Programações",
+                "Prioridades Materiais",
+                "Produtos",
+                "Estoque Atual",
+            ],
+        )
 
     def test_cadastros_gallery_targets(self):
         view = get_view("cadastros")
@@ -104,31 +98,29 @@ class AppSheetViewsCatalogTests(unittest.TestCase):
     def test_estoque_atual_syncs_source_tables_before_virtual_table(self):
         view = get_view("estoque_atual")
         self.assertEqual(view.table, "Estoque Atual")
-        self.assertEqual(sync_tables_for_view(view)[0], "Base de Lotes")
+        self.assertEqual(sync_tables_for_view(view)[0], "Lotes Operacionais")
         self.assertEqual(sync_tables_for_view(view)[-1], "Estoque Atual")
 
     def test_eventos_lote_syncs_source_tables_before_virtual_table(self):
         view = get_view("eventos_lote")
         self.assertEqual(view.table, "Eventos do Lote")
-        self.assertIn("Rastro Localizações", sync_tables_for_view(view))
-        self.assertEqual(sync_tables_for_view(view)[-1], "Eventos do Lote")
+        self.assertEqual(sync_tables_for_view(view), ["Eventos do Lote"])
 
-    def test_transportes_sigot_syncs_sources_before_virtual_table(self):
-        view = get_view("transportes_sigot")
-        self.assertEqual(view.table, "Transportes SIGOT")
-        self.assertIn("Fila", sync_tables_for_view(view))
-        self.assertEqual(sync_tables_for_view(view)[-1], "Transportes SIGOT")
+    def test_transportes_terminal_syncs_sources_before_virtual_table(self):
+        view = get_view("transportes_terminal")
+        self.assertEqual(view.table, "Transportes Terminal")
+        self.assertNotIn("Fila", sync_tables_for_view(view))
+        self.assertIn("Lotes Operacionais", sync_tables_for_view(view))
+        self.assertEqual(sync_tables_for_view(view)[-1], "Transportes Terminal")
 
-    def test_coleta_saida_enxuta_syncs_sources_before_virtual_table(self):
-        view = get_view("coleta_saida_enxuta")
-        self.assertEqual(view.table, "Coleta Saída Enxuta")
-        self.assertIn("Coleta Saída", sync_tables_for_view(view))
-        self.assertEqual(sync_tables_for_view(view)[-1], "Coleta Saída Enxuta")
+    def test_inventory_views_use_canonical_tables(self):
+        self.assertEqual(get_view("estoque_atual").table, "Estoque Atual")
+        self.assertEqual(get_view("eventos_lote").table, "Eventos do Lote")
 
     def test_homologacao_syncs_amb2026_requirements_before_check(self):
-        view = get_view("homologacao_sigot")
-        self.assertIn("Requisitos AMB2026 SIGOT", sync_tables_for_view(view))
-        self.assertEqual(sync_tables_for_view(view)[-1], "Homologacao SIGOT")
+        view = get_view("homologacao_terminal")
+        self.assertIn("Requisitos AMB2026 Expedire", sync_tables_for_view(view))
+        self.assertEqual(sync_tables_for_view(view)[-1], "Homologacao Expedire")
 
 
 if __name__ == "__main__":

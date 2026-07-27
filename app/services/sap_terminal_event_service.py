@@ -71,6 +71,19 @@ class SapTerminalEventService:
         transport = data.get("transport_record")
         if not isinstance(transport, dict):
             transport = self._transport_for_invoice(data)
+            data["transport_record"] = transport
+        # Descarga: consulta unica com todas as NFs do transporte.
+        if self._is_discharge_transport(transport or {}):
+            invoices = self._invoices_for_transport(transport or {})
+            if len(invoices) > 1:
+                payloads = []
+                for invoice in invoices:
+                    item = dict(invoice)
+                    item["transport_record"] = transport
+                    item["run_discharge_flow"] = data.get("run_discharge_flow", True)
+                    item["upload_consulted_lots"] = data.get("upload_consulted_lots", True)
+                    payloads.append(item)
+                return self.handle_consult_many(payloads)
         item = SapTerminalItem(
             operation="C",
             operation_date=data.get("operation_date") or date.today(),
@@ -98,6 +111,293 @@ class SapTerminalEventService:
             )
         return rows
 
+    def upload_consulted_lots(
+        self,
+        rows: list[SapTerminalResponseRow],
+        *,
+        invoice_context: dict[str, Any] | None = None,
+    ) -> list[dict[str, Any]]:
+        """Persiste consulta SAP em Lotes Operacionais + Notas Fiscais do Lote + Transportes do Lote."""
+        from app.services.appsheet.lotes_operacionais import (
+            LOTES_NOTAS_FISCAIS_TABLE,
+            LOTES_OPERACIONAIS_TABLE,
+            LOTES_TRANSPORTES_TABLE,
+        )
+
+        context = invoice_context or {}
+        operational_payloads: list[dict[str, Any]] = []
+        link_payloads: list[dict[str, Any]] = []
+        transport_link_payloads: list[dict[str, Any]] = []
+        for response in rows:
+            if not response.ok:
+                continue
+            data = response.data or {}
+            if not data.get("Lote"):
+                continue
+            operational = self._consult_row_to_operational(data, context)
+            operational_payloads.append(operational)
+            link_payloads.append(self._consult_row_to_lote_nota(data, context))
+            transport_link = self._consult_row_to_lote_transporte(data, context)
+            if transport_link.get("LoteTransporteId"):
+                transport_link_payloads.append(transport_link)
+
+        uploaded: list[dict[str, Any]] = []
+        if operational_payloads:
+            uploaded.extend(
+                self._upsert_by_key(
+                    LOTES_OPERACIONAIS_TABLE,
+                    operational_payloads,
+                    key_column="Lote",
+                )
+            )
+        if link_payloads:
+            uploaded.extend(
+                self._upsert_by_key(
+                    LOTES_NOTAS_FISCAIS_TABLE,
+                    link_payloads,
+                    key_column="LoteNotaFiscalId",
+                )
+            )
+            self._refresh_eh_atual_for_lotes(
+                {
+                    str(row.get("Lote") or "").strip()
+                    for row in link_payloads
+                    if str(row.get("Lote") or "").strip()
+                }
+            )
+        if transport_link_payloads:
+            uploaded.extend(
+                self._upsert_by_key(
+                    LOTES_TRANSPORTES_TABLE,
+                    transport_link_payloads,
+                    key_column="LoteTransporteId",
+                )
+            )
+        return uploaded
+
+    def _upsert_by_key(
+        self,
+        table_name: str,
+        rows: list[dict[str, Any]],
+        *,
+        key_column: str,
+    ) -> list[dict[str, Any]]:
+        existing = self._index_existing_by_column(table_name, key_column)
+        to_add: list[dict[str, Any]] = []
+        to_edit: list[dict[str, Any]] = []
+        for row in rows:
+            key = str(row.get(key_column) or "").strip()
+            if not key:
+                continue
+            current = existing.get(key.casefold())
+            if current:
+                merged = dict(current)
+                payload = {k: v for k, v in row.items() if v not in (None, "")}
+                # Coluna legada Transportes deixa de ser mantida (vinculo M:N).
+                payload.pop("Transportes", None)
+                merged.update(payload)
+                if current.get("_RowNumber"):
+                    merged["_RowNumber"] = current["_RowNumber"]
+                to_edit.append(merged)
+            else:
+                row = dict(row)
+                row.pop("Transportes", None)
+                to_add.append(row)
+        if to_add:
+            self.terminal_service.add_rows(table_name, to_add)
+        if to_edit:
+            self.terminal_service.edit_rows(table_name, to_edit)
+        return to_add + to_edit
+
+    def _index_existing_by_column(self, table_name: str, column: str) -> dict[str, dict[str, Any]]:
+        indexed: dict[str, dict[str, Any]] = {}
+        try:
+            rows = self.terminal_service.fetch_rows(table_name, limit=None) or []
+        except Exception:
+            rows = []
+        for row in rows:
+            key = str(row.get(column) or "").strip().casefold()
+            if key and key not in indexed:
+                indexed[key] = row
+        return indexed
+
+    def _refresh_eh_atual_for_lotes(self, lotes: set[str]) -> None:
+        """No-op: EhAtual saiu da junção; a NF atual vive em Lotes Operacionais.NFAtual."""
+        del lotes
+        return
+
+    def _invoices_for_transport(self, transport: dict[str, Any]) -> list[dict[str, Any]]:
+        transport_id = self._first(
+            transport,
+            "TransporteId",
+            "NumeroTransporte",
+            "Transporte",
+            "_Id",
+        )
+        if not transport_id:
+            return []
+        try:
+            rows = self.terminal_service.fetch_rows("Notas Fiscais Transporte", limit=None) or []
+        except Exception:
+            return []
+        needle = transport_id.casefold()
+        result = []
+        for row in rows:
+            candidates = (
+                self._first(row, "TransporteId", "Transporte", "NumeroTransporte"),
+            )
+            if any(value.casefold() == needle for value in candidates if value):
+                result.append(row)
+        return result
+
+    def _on_terminal_rows_added(self, payload: dict[str, Any] | None) -> None:
+        if not self._enabled():
+            return
+        data = payload or {}
+        if data.get("table_name") != "Notas Fiscais Transporte":
+            return
+        if not self._settings().get("auto_consult_on_invoice_add", True):
+            return
+        transports: dict[str, dict[str, Any]] = {}
+        for row in data.get("rows") or []:
+            transport = self._transport_for_invoice(row)
+            if not self._is_discharge_transport(transport):
+                continue
+            transport_id = self._first(
+                transport,
+                "TransporteId",
+                "NumeroTransporte",
+                "Transporte",
+                "_Id",
+            )
+            if not transport_id:
+                continue
+            transports[transport_id] = transport
+        for transport in transports.values():
+            invoices = self._invoices_for_transport(transport)
+            if not invoices:
+                continue
+            payloads = []
+            for invoice in invoices:
+                item = dict(invoice)
+                item["transport_record"] = transport
+                payloads.append(item)
+            if len(payloads) == 1:
+                self.handle_consult(payloads[0])
+            else:
+                self.handle_consult_many(payloads)
+
+    @classmethod
+    def _consult_row_to_operational(
+        cls,
+        row: dict[str, Any],
+        context: dict[str, Any],
+    ) -> dict[str, Any]:
+        from app.services.appsheet.numeric_codes import normalize_numeric_code
+
+        invoice = normalize_numeric_code(
+            cls._first(row, "NotaFiscal") or cls._first(context, "Numero", "NF")
+        )
+        material = normalize_numeric_code(cls._first(row, "Material"))
+        lot = cls._first(row, "Lote")
+        qty = cls._first(row, "Quantidade")
+        blocked = cls._first(row, "Bloqueio")
+        transport_record = context.get("transport_record")
+        if not isinstance(transport_record, dict):
+            transport_record = {}
+        return {
+            "Lote": lot,
+            "LoteId": lot,
+            "Material": material,
+            "NFAtual": invoice,
+            "NotaFiscalAtualId": cls._first(context, "NotaFiscalId", "Row Id", "_Id"),
+            "TipoEstoque": cls._first(row, "AgRe", "AgReferencia"),
+            "StatusFiscal": cls._first(row, "StatusNotaFiscal", "Status") or "Consultada SAP",
+            "StatusOperacional": "OK",
+            "StatusBloqueio": "Fiscal" if blocked and str(blocked).strip().casefold() not in {"", "nao", "não", "0", "false"} else "",
+            "MotivoBloqueio": cls._first(row, "MotivoBloqueio"),
+            "PesoAtual": qty,
+            "PesoRecebido": qty,
+            "NumeroTransporteSap": cls._digits(
+                cls._first(row, "Transporte")
+                or cls._transport_number_for_payload(context, transport_record)
+            ),
+            "TemEntrada": "Nao",
+            "MaterialEmTransito": "Sim",
+            "DataRecebimento": cls._format_sap_date(cls._first(row, "DataRecebimento")),
+            "DataExpedicao": cls._format_sap_date(cls._first(row, "DataExpedicao")),
+            "SapRefAtual": lot,
+            "Origem": "SAP",
+        }
+
+    @classmethod
+    def _consult_row_to_lote_transporte(
+        cls,
+        row: dict[str, Any],
+        context: dict[str, Any],
+    ) -> dict[str, Any]:
+        from app.services.appsheet.lotes_operacionais import build_lote_transporte_row
+        from app.services.appsheet.numeric_codes import normalize_numeric_code
+
+        transport_record = context.get("transport_record")
+        if not isinstance(transport_record, dict):
+            transport_record = {}
+        transport_number = cls._digits(
+            cls._first(row, "Transporte")
+            or cls._transport_number_for_payload(context, transport_record)
+        )
+        transport_id = (
+            cls._first(transport_record, "TransporteId")
+            or cls._first(context, "TransporteId")
+            or transport_number
+        )
+        lot = cls._first(row, "Lote")
+        if not lot or not transport_id:
+            return {}
+        tipo_operacao = (
+            cls._first(transport_record, "TipoOperacao")
+            or cls._first(context, "TipoOperacao")
+            or "Descarga"
+        )
+        return build_lote_transporte_row(
+            lote=lot,
+            transporte_id=transport_id,
+            tipo_operacao=tipo_operacao,
+            tipo_vinculo="Recepcao SAP",
+            data_vinculo=cls._format_sap_date(cls._first(row, "DataRecebimento")),
+            origem="SAP",
+            lote_id=lot,
+        )
+
+    @classmethod
+    def _consult_row_to_lote_nota(
+        cls,
+        row: dict[str, Any],
+        context: dict[str, Any],
+    ) -> dict[str, Any]:
+        from app.services.appsheet.lotes_operacionais import build_lote_nota_fiscal_row
+        from app.services.appsheet.numeric_codes import normalize_numeric_code
+
+        invoice = normalize_numeric_code(
+            cls._first(row, "NotaFiscal") or cls._first(context, "Numero", "NF")
+        )
+        lot = cls._first(row, "Lote")
+        return build_lote_nota_fiscal_row(
+            lote_id=lot,
+            nota_fiscal_id=cls._first(context, "NotaFiscalId", "Row Id", "_Id") or invoice,
+            lote=lot,
+            nf=invoice,
+        )
+
+    @classmethod
+    def _consult_row_to_lot(
+        cls,
+        row: dict[str, Any],
+        context: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Compat: mapeia consulta SAP para Lotes Operacionais (chave = Lote)."""
+        return cls._consult_row_to_operational(row, context)
+
     def handle_consult_many(
         self,
         payloads: list[dict[str, Any]],
@@ -124,7 +424,10 @@ class SapTerminalEventService:
         rows_by_invoice = self._consult_rows_by_invoice(rows)
         for data in contexts:
             invoice_rows = rows_by_invoice.get(self._invoice_digits(data), [])
-            if self._settings().get("upload_consulted_lots", True):
+            if self._settings().get("upload_consulted_lots", True) and data.get(
+                "upload_consulted_lots",
+                True,
+            ):
                 self.upload_consulted_lots(invoice_rows, invoice_context=data)
             self.update_invoice_from_consult(invoice_rows, invoice_context=data)
         first_context = contexts[0]
@@ -135,39 +438,6 @@ class SapTerminalEventService:
         ):
             self._complete_first_discharge_invoice_flow(first_transport, rows, first_context)
         return rows
-
-    def upload_consulted_lots(
-        self,
-        rows: list[SapTerminalResponseRow],
-        *,
-        invoice_context: dict[str, Any] | None = None,
-    ) -> list[dict[str, Any]]:
-        target_table = str(self._settings().get("sap_lots_table") or "Base de Lotes").strip()
-        payload_rows = [
-            self._consult_row_to_lot(row.data or {}, invoice_context or {})
-            for row in rows
-            if row.ok and (row.data or {}).get("Lote")
-        ]
-        if not payload_rows:
-            return []
-        existing = self._index_existing_lots(target_table)
-        to_add: list[dict[str, Any]] = []
-        to_edit: list[dict[str, Any]] = []
-        for row in payload_rows:
-            current = existing.get(str(row.get("Row Id") or "").strip().casefold())
-            if current:
-                merged = dict(current)
-                merged.update(row)
-                if current.get("_RowNumber"):
-                    merged["_RowNumber"] = current["_RowNumber"]
-                to_edit.append(merged)
-            else:
-                to_add.append(row)
-        if to_add:
-            self.terminal_service.add_rows(target_table, to_add)
-        if to_edit:
-            self.terminal_service.edit_rows(target_table, to_edit)
-        return to_add + to_edit
 
     def update_invoice_from_consult(
         self,
@@ -187,22 +457,6 @@ class SapTerminalEventService:
         updated.update(values)
         self.terminal_service.edit_rows("Notas Fiscais Transporte", [updated])
         return updated
-
-    def _on_terminal_rows_added(self, payload: dict[str, Any] | None) -> None:
-        if not self._enabled():
-            return
-        data = payload or {}
-        if data.get("table_name") != "Notas Fiscais Transporte":
-            return
-        if not self._settings().get("auto_consult_on_invoice_add", True):
-            return
-        for row in data.get("rows") or []:
-            transport = self._transport_for_invoice(row)
-            if not self._is_discharge_transport(transport):
-                continue
-            payload = dict(row)
-            payload["transport_record"] = transport
-            self.handle_consult(payload)
 
     def _submit_operation(
         self,
@@ -453,18 +707,125 @@ class SapTerminalEventService:
         key = self._transport_key(updated)
         if key:
             updated.update(key)
+        driver_id = str(assignment.get("driver_id") or "").strip()
+        horse = self._normalize_plate(assignment.get("horse") or "")
+        trailer = self._normalize_plate(assignment.get("trailer") or "")
+        trailer2 = self._normalize_plate(assignment.get("trailer2") or "")
+        driver = assignment.get("driver") if isinstance(assignment.get("driver"), dict) else {}
         updated.update(
             {
-                "MotoristaId": assignment.get("driver_id", ""),
-                "VeiculoCavaloId": assignment.get("horse", ""),
-                "VeiculoCarreta1Id": assignment.get("trailer", ""),
-                "VeiculoCarreta2Id": assignment.get("trailer2", ""),
+                "MotoristaId": driver_id,
+                "MotoristaAtualId": driver_id,
+                "Nome Motorista": self._first(driver, "Nome") or assignment.get("driver_name", ""),
+                "VeiculoCavaloId": horse,
+                "VeiculoCavaloAtualId": horse,
+                "VeiculoCarreta1Id": trailer,
+                "VeiculoCarreta1AtualId": trailer,
+                "VeiculoCarreta2Id": trailer2,
+                "VeiculoCarreta2AtualId": trailer2,
             }
         )
         if not updated.get("Status"):
             updated["Status"] = "Aguardando Agendamento"
         self.terminal_service.edit_rows("Transportes", [updated])
+        self._ensure_transport_fleet_history(updated, assignment)
         return updated
+
+    def _ensure_transport_fleet_history(
+        self,
+        transport: dict[str, Any],
+        assignment: dict[str, Any],
+    ) -> None:
+        transport_id = self._first(transport, "TransporteId")
+        if not transport_id:
+            return
+        driver_id = str(assignment.get("driver_id") or "").strip()
+        driver = assignment.get("driver") if isinstance(assignment.get("driver"), dict) else {}
+        now = datetime.now().isoformat(timespec="seconds")
+
+        if driver_id and not self._transport_has_current_motorista(transport_id, driver_id):
+            self.terminal_service.add_rows(
+                "TransporteMotoristas",
+                [
+                    {
+                        "TransporteId": transport_id,
+                        "MotoristaId": driver_id,
+                        "NomeMotorista": self._first(driver, "Nome")
+                        or assignment.get("driver_name", ""),
+                        "DocumentoMotorista": self._first(driver, "CPF") or driver_id,
+                        "CNHMotorista": self._first(driver, "CNH"),
+                        "TipoVinculo": "Operacional",
+                        "InicioVigencia": now,
+                        "Status": "Atual",
+                        "CriadoEm": now,
+                    }
+                ],
+            )
+
+        vehicles: list[dict[str, Any]] = []
+        for position, plate, tipo in (
+            ("Cavalo", assignment.get("horse"), "Cavalo"),
+            ("Carreta 1", assignment.get("trailer"), "Carreta"),
+            ("Carreta 2", assignment.get("trailer2"), "Carreta"),
+        ):
+            plate_norm = self._normalize_plate(plate or "")
+            if not plate_norm:
+                continue
+            if self._transport_has_current_vehicle(transport_id, position, plate_norm):
+                continue
+            vehicles.append(
+                {
+                    "TransporteId": transport_id,
+                    "VeiculoId": plate_norm,
+                    "Placa": plate_norm,
+                    "TipoVeiculo": tipo,
+                    "Posicao": position,
+                    "InicioVigencia": now,
+                    "Status": "Atual",
+                    "CriadoEm": now,
+                }
+            )
+        if vehicles:
+            self.terminal_service.add_rows("TransporteVeiculos", vehicles)
+
+    def _transport_has_current_motorista(self, transport_id: str, motorista_id: str) -> bool:
+        try:
+            rows = self.terminal_service.fetch_rows("TransporteMotoristas", limit=None) or []
+        except Exception:
+            return False
+        needle = self._normalize(transport_id)
+        motorista = self._normalize(motorista_id)
+        for row in rows:
+            if self._normalize(self._first(row, "TransporteId")) != needle:
+                continue
+            if self._normalize(self._first(row, "MotoristaId", "DocumentoMotorista")) == motorista:
+                return True
+            if str(row.get("Status") or "").strip().casefold() == "atual":
+                return True
+        return False
+
+    def _transport_has_current_vehicle(
+        self,
+        transport_id: str,
+        position: str,
+        plate: str,
+    ) -> bool:
+        try:
+            rows = self.terminal_service.fetch_rows("TransporteVeiculos", limit=None) or []
+        except Exception:
+            return False
+        needle = self._normalize(transport_id)
+        pos = str(position or "").strip().casefold()
+        plate_norm = self._normalize_plate(plate)
+        for row in rows:
+            if self._normalize(self._first(row, "TransporteId")) != needle:
+                continue
+            row_pos = str(row.get("Posicao") or "").strip().casefold()
+            row_plate = self._normalize_plate(row.get("Placa") or row.get("VeiculoId"))
+            if row_pos == pos or (plate_norm and row_plate == plate_norm):
+                if str(row.get("Status") or "").strip().casefold() in {"", "atual"}:
+                    return True
+        return False
 
     @staticmethod
     def _transport_key(row: dict[str, Any]) -> dict[str, Any]:
@@ -527,64 +888,11 @@ class SapTerminalEventService:
     def _enabled(self) -> bool:
         return bool(self._settings().get("enabled", False))
 
-    def _index_existing_lots(self, table_name: str) -> dict[str, dict[str, Any]]:
-        try:
-            rows = self.terminal_service.fetch_rows(table_name, limit=None)
-        except Exception as error:
-            self._log("WARNING", f"Nao foi possivel carregar lotes SAP existentes: {error}")
-            return {}
-        indexed = {}
-        for row in rows:
-            row_id = str(row.get("Row Id") or "").strip().casefold()
-            if row_id:
-                indexed[row_id] = row
-        return indexed
-
     @property
     def terminal_service(self) -> Any:
         if callable(self._terminal_service):
             return self._terminal_service()
         return self._terminal_service
-
-    @classmethod
-    def _consult_row_to_lot(
-        cls,
-        row: dict[str, Any],
-        context: dict[str, Any],
-    ) -> dict[str, Any]:
-        invoice = cls._digits(cls._first(row, "NotaFiscal") or cls._first(context, "Numero", "NF"))
-        transport_record = context.get("transport_record")
-        if not isinstance(transport_record, dict):
-            transport_record = {}
-        transport = cls._digits(
-            cls._first(row, "Transporte")
-            or cls._transport_number_for_payload(context, transport_record)
-        )
-        material = cls._digits(cls._first(row, "Material"))
-        lot = cls._first(row, "Lote")
-        row_id = cls._stable_id(invoice, transport, material, lot)
-        return {
-            "Row Id": row_id,
-            "Row Id NF": cls._first(context, "NotaFiscalId", "Row Id", "_Id"),
-            "Número NF": invoice,
-            "Documento": invoice,
-            "Transporte": transport,
-            "Descarga": transport,
-            "Remessa": cls._first(row, "Remessa"),
-            "Tipo NF": cls._first(row, "AgRe", "AgReferencia"),
-            "Material": material,
-            "Lote": lot,
-            "Quantidade": cls._first(row, "Quantidade"),
-            "Peso Corrigido": cls._first(row, "Quantidade"),
-            "Data NF": cls._format_sap_date(cls._first(row, "DataNotaFiscal")),
-            "DT NF": cls._format_sap_date(cls._first(row, "DataNotaFiscal")),
-            "Data Recebimento": cls._format_sap_date(cls._first(row, "DataRecebimento")),
-            "Data Expedição": cls._format_sap_date(cls._first(row, "DataExpedicao")),
-            "Bloqueado": cls._first(row, "Bloqueio"),
-            "Motivo Bloqueio": cls._first(row, "MotivoBloqueio"),
-            "Status Nf": cls._first(row, "StatusNotaFiscal"),
-            "Placa Veículo": cls._first(row, "Placa"),
-        }
 
     @classmethod
     def _merged_consult_invoice_data(

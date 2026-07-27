@@ -1,4 +1,4 @@
-"""Cliente HTTP para a API v2 do AppSheet (TSGJML-Terminal)."""
+"""Cliente HTTP legado para integracao do Terminal Expedire."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ API_BASE = "https://www.appsheet.com/api/v2/apps"
 
 
 class AppSheetError(RuntimeError):
-    """Erro retornado pela API AppSheet."""
+    """Erro retornado pela integracao do Terminal."""
 
 
 class AppSheetClient:
@@ -26,9 +26,9 @@ class AppSheetClient:
         timeout: int = 120,
     ):
         if not app_id:
-            raise AppSheetError("App ID do AppSheet não configurado.")
+            raise AppSheetError("App ID do Terminal não configurado.")
         if not application_access_key:
-            raise AppSheetError("Application Access Key do AppSheet não configurada.")
+            raise AppSheetError("Application Access Key do Terminal não configurada.")
 
         self.app_id = app_id
         self.application_access_key = application_access_key
@@ -57,10 +57,10 @@ class AppSheetClient:
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", errors="replace")
             raise AppSheetError(
-                f"AppSheet {operation} em '{table_name}' falhou (HTTP {exc.code}): {detail}"
+                f"Terminal {operation} em '{table_name}' falhou (HTTP {exc.code}): {detail}"
             ) from exc
         except urllib.error.URLError as exc:
-            raise AppSheetError(f"Falha de rede ao acessar AppSheet: {exc}") from exc
+            raise AppSheetError(f"Falha de rede ao acessar Terminal: {exc}") from exc
 
     def _base_properties(self, *, selector: str | None = None) -> dict[str, Any]:
         properties: dict[str, Any] = {

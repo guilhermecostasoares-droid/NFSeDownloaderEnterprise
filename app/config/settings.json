@@ -34,7 +34,7 @@
                              "timeout":  60,
                              "auto_consult_on_invoice_add":  true,
                              "upload_consulted_lots":  true,
-                             "sap_lots_table":  "Base de Lotes"
+                             "sap_lots_table":  "Lotes Operacionais"
                          },
     "max_threads":  3,
     "api_interval":  2.5,
@@ -60,7 +60,10 @@
     "adn_last_nsu":  0,
     "management_adn_last_nsu":  0,
     "appsheet":  {
-                     "backend":  "sqlite",
+                     "backend":  "postgres",
+                     "backend_options":  [
+                                             "postgres"
+                                         ],
                      "app_id":  "1ffbcc61-02e4-46f4-8343-cd6ac9b8edea",
                      "locale":  "pt-BR",
                      "timezone":  "America/Sao_Paulo",

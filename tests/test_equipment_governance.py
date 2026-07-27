@@ -71,10 +71,11 @@ class EquipmentGovernanceServiceTests(unittest.TestCase):
             "Equipamentos",
             [{"EquipamentoId": "EQ-001", "Codigo": "EMP-001", "Descricao": "Empilhadeira"}],
         )
+        payload = {"Operador": "Ana", "ResultadoGeral": "Parcial", "Item01": "S"}
         checklist = service.add_related_row(
             "Checklists Empilhadeiras",
             "EQ-001",
-            {"Operador": "Ana", "ResultadoGeral": "Aprovado", "Item01": "S"},
+            payload,
         )
         with TemporaryDirectory() as tmp:
             service.config["checklist_pdf"] = {"output_dir": tmp}
@@ -86,6 +87,67 @@ class EquipmentGovernanceServiceTests(unittest.TestCase):
         self.assertTrue(path.endswith(".pdf"))
         rows = service.find_rows("Checklists Empilhadeiras")
         self.assertTrue(rows[0]["PDFArquivo"])
+
+    def test_forklift_critical_failure_opens_os_and_interdicts(self):
+        db = MemoryDatabase()
+        self.addCleanup(db.close)
+        service = EquipmentGovernanceService({}, database=db)
+        service.add_rows(
+            "Equipamentos",
+            [
+                {
+                    "EquipamentoId": "EQ-002",
+                    "Codigo": "EMP-002",
+                    "Descricao": "Empilhadeira 2",
+                    "Status": "Ativo",
+                    "Tipo": "Empilhadeira",
+                    "Criticidade": "Media",
+                }
+            ],
+        )
+        row = service.add_related_row(
+            "Checklists Empilhadeiras",
+            "EQ-002",
+            {
+                "Operador": "Ana",
+                "ResultadoGeral": "Parcial",
+                "Item01": "N",
+                "Item05": "S",
+            },
+        )
+        self.assertEqual(row["ResultadoGeral"], "Interditado")
+        equipment = service.get_equipment("EQ-002")
+        self.assertEqual(equipment.status, "Interditado")
+        maintenances = service.find_related_rows("Manutencoes", "EQ-002")
+        self.assertEqual(len(maintenances), 1)
+        self.assertIn("startup", maintenances[0]["DescricaoServico"].casefold())
+
+    def test_activate_equipment_requires_approved_homologation(self):
+        db = MemoryDatabase()
+        self.addCleanup(db.close)
+        service = EquipmentGovernanceService({}, database=db)
+        created = service.create_equipment(
+            {"Codigo": "EMP-003", "Descricao": "Nova", "Status": "Ativo"}
+        )
+        self.assertEqual(created.status, "Inativo")
+        with self.assertRaises(ValueError):
+            service.update_equipment(
+                created.equipment_id,
+                {
+                    **created.to_row(),
+                    "Status": "Ativo",
+                },
+            )
+        service.add_related_row(
+            "Homologacoes",
+            created.equipment_id,
+            {"EstadoDecisao": "Aprovado", "Status": "Ativo"},
+        )
+        updated = service.update_equipment(
+            created.equipment_id,
+            {**created.to_row(), "Status": "Ativo"},
+        )
+        self.assertEqual(updated.status, "Ativo")
 
 
 if __name__ == "__main__":

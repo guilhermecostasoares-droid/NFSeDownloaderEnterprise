@@ -1,4 +1,4 @@
-"""Organização das 73 tabelas do TSGJML-Terminal em domínios do Expedire."""
+﻿"""Organizacao das tabelas ativas do Terminal Expedire em dominios."""
 
 from __future__ import annotations
 
@@ -18,9 +18,11 @@ _DOMAIN_LABELS = {domain_id: label for domain_id, label in DOMAIN_ORDER}
 
 _TABLE_DOMAIN: dict[str, tuple[str, int]] = {
     # Coleta e Terminal
-    "Transportes SIGOT": ("coleta_terminal", 0),
+    "Transportes Terminal": ("coleta_terminal", 0),
     "Transportes": ("coleta_terminal", 0),
-    "Coletas": ("coleta_terminal", 1),
+    "AgendamentoEventos": ("coleta_terminal", 1),
+    "TransporteMotoristas": ("coleta_terminal", 1),
+    "TransporteVeiculos": ("coleta_terminal", 1),
     "Notas Fiscais Transporte": ("coleta_terminal", 2),
     "Fotos Transporte": ("coleta_terminal", 3),
     "Checklist Normalizado": ("coleta_terminal", 26),
@@ -29,25 +31,10 @@ _TABLE_DOMAIN: dict[str, tuple[str, int]] = {
     "Checklist Veiculo Operacional": ("coleta_terminal", 29),
     "Agendamentos": ("coleta_terminal", 1),
     "AgendamentosUsers": ("coleta_terminal", 20),
-    "Entradas": ("coleta_terminal", 2),
-    "Entrada de lotes": ("coleta_terminal", 3),
-    "Descarga": ("coleta_terminal", 4),
-    "Coleta Saída Enxuta": ("coleta_terminal", 5),
-    "Coleta Saída": ("coleta_terminal", 6),
-    "Imagens": ("coleta_terminal", 6),
-    "Avarias": ("coleta_terminal", 7),
-    "Registros Fotográficos Carregamentos": ("coleta_terminal", 8),
     "Documentos e Evidências Carretas": ("coleta_terminal", 9),
     "Documentos e Evidências Cavalos": ("coleta_terminal", 10),
     "Documentos e Evidências Motoristas": ("coleta_terminal", 11),
-    "CheckList Carga": ("coleta_terminal", 12),
-    "CheckList Carregamento": ("coleta_terminal", 13),
-    "CheckList descarga": ("coleta_terminal", 14),
-    "CheckList documentações": ("coleta_terminal", 15),
-    "CheckListTSG": ("coleta_terminal", 16),
-    "CheckListUsina": ("coleta_terminal", 17),
     "Localização": ("coleta_terminal", 18),
-    "Rastro Localizações": ("coleta_terminal", 19),
     "Áreas localizações": ("coleta_terminal", 21),
     "Endereços Localização": ("coleta_terminal", 22),
     "Lotes Verificação": ("coleta_terminal", 23),
@@ -56,8 +43,12 @@ _TABLE_DOMAIN: dict[str, tuple[str, int]] = {
     # Estoque e Lotes
     "Estoque Atual": ("estoque_lotes", 1),
     "Eventos do Lote": ("estoque_lotes", 2),
-    "Devolucoes SIGOT": ("estoque_lotes", 14),
-    "Base de Lotes": ("estoque_lotes", 3),
+    "Notas Fiscais": ("estoque_lotes", 3),
+    "Lotes Operacionais": ("estoque_lotes", 4),
+    "Notas Fiscais do Lote": ("estoque_lotes", 5),
+    "Transportes do Lote": ("estoque_lotes", 6),
+    "Imagens": ("estoque_lotes", 8),
+    "Base de Lotes": ("estoque_lotes", 10),
     "Movimentações e Gestão de Estoque": ("estoque_lotes", 2),
     "Movimentações Internas": ("estoque_lotes", 3),
     "Lotes Movimentações Internas": ("estoque_lotes", 4),
@@ -82,7 +73,6 @@ _TABLE_DOMAIN: dict[str, tuple[str, int]] = {
     "Users": ("frota_pessoas", 8),
     "Operadores Ativos": ("frota_pessoas", 9),
     # Janelas e Programação
-    "Fila": ("janelas_programacao", 1),
     "Gestão de Janelas": ("janelas_programacao", 2),
     "Janelas de carregamento": ("janelas_programacao", 3),
     "Janelas de Descarga": ("janelas_programacao", 4),
@@ -98,7 +88,6 @@ _TABLE_DOMAIN: dict[str, tuple[str, int]] = {
     "Inspecoes": ("equipamentos_governanca", 4),
     "Checklists Empilhadeiras": ("equipamentos_governanca", 5),
     "Pecas Criticas": ("equipamentos_governanca", 6),
-    "Operadores": ("equipamentos_governanca", 7),
     "Documentos": ("equipamentos_governanca", 8),
     "Movimentacoes": ("equipamentos_governanca", 9),
     "Listas": ("equipamentos_governanca", 20),
@@ -117,8 +106,8 @@ _TABLE_DOMAIN: dict[str, tuple[str, int]] = {
     "Destinatários Emails": ("cadastros_referencias", 3),
     "Responsáveis ArcelorMittal": ("cadastros_referencias", 4),
     "Bases de Dados": ("cadastros_referencias", 5),
-    "Homologacao SIGOT": ("cadastros_referencias", 6),
-    "Requisitos AMB2026 SIGOT": ("cadastros_referencias", 7),
+    "Homologacao Expedire": ("cadastros_referencias", 6),
+    "Requisitos AMB2026 Expedire": ("cadastros_referencias", 7),
     # Integrações e Dados
     "Importação": ("integracoes", 1),
     "Trocade Dados": ("integracoes", 2),

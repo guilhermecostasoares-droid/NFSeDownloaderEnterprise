@@ -52,36 +52,23 @@ class ScheduleEvent:
 
 SCHEDULE_SOURCES: tuple[ScheduleSource, ...] = (
     ScheduleSource(
-        table="Transportes",
-        title="Carregamentos",
-        start_field="DataAgendamento",
-        fallback_start_field="DataPrevista",
+        table="Agendamentos",
+        title="Agenda",
+        start_field="InicioPrevisto",
+        fallback_start_field="DataAgendada",
         duration_seconds_field="",
         duration_text_field="",
         color_field="",
         status_field="Status",
-        label_field="MotoristaId",
-        date_fields=("DataAgendamento", "DataPrevista"),
-        operation_type="Carregamento",
-    ),
-    ScheduleSource(
-        table="Transportes",
-        title="Descargas",
-        # AppSheet view "Descargas" (Home): StartDateColumn = Data/Hora
-        start_field="DataAgendamento",
-        fallback_start_field="DataPrevista",
-        duration_seconds_field="",
-        duration_text_field="",
-        color_field="",
-        status_field="Status",
-        label_field="MotoristaId",
-        date_fields=("DataAgendamento", "DataPrevista"),
-        operation_type="Descarga",
+        label_field="NumeroTransporte",
+        date_fields=("InicioPrevisto", "DataAgendada"),
     ),
 )
 
 
 COLOR_MAP: dict[str, str] = {
+    "carregamento": "#2563eb",
+    "descarga": "#16a34a",
     "laranja": "#f59e0b",
     "orange": "#f59e0b",
     "verde claro": "#22c55e",
@@ -112,6 +99,7 @@ STATUS_COLOR_MAP: dict[str, str] = {
     # Em processo → azul
     "carregando": "#3b82f6",
     "descarregando": "#3b82f6",
+    "motorista no terminal": "#eab308",
     # Disponíveis / aprovados → verde
     "disponível para carregamento": "#22c55e",
     "disponivel para carregamento": "#22c55e",
@@ -125,6 +113,7 @@ STATUS_COLOR_MAP: dict[str, str] = {
     "aguardando devolucao simbolica": "#c026d3",
     "aguardando marcação física": "#eab308",
     "aguardando marcacao fisica": "#eab308",
+    "separada fisicamente": "#eab308",
     "aguardando definição": "#f59e0b",
     "aguardando definicao": "#f59e0b",
     "aguardando agendamento": "#eab308",
@@ -132,10 +121,22 @@ STATUS_COLOR_MAP: dict[str, str] = {
     "aguardando aprovacao": "#f59e0b",
     "aguardando registro": "#ef4444",
     "aguardando": "#f59e0b",
+    "pendente de separação": "#ef4444",
+    "pendente de separacao": "#ef4444",
+    "separação parcial": "#f97316",
+    "separacao parcial": "#f97316",
+    "separado aguardando expedição": "#eab308",
+    "separado aguardando expedicao": "#eab308",
+    "expedição parcial": "#3b82f6",
+    "expedicao parcial": "#3b82f6",
+    "expedido": "#22c55e",
+    "sem quantidade solicitada": "#94a3b8",
     # Finalizados → cinza
     "expedição finalizada": "#94a3b8",
     "expedicao finalizada": "#94a3b8",
     "descarga finalizada": "#94a3b8",
+    "carregamento finalizado": "#94a3b8",
+    "liberado": "#94a3b8",
     "coleta finalizada": "#94a3b8",
 }
 
@@ -321,6 +322,9 @@ def _combine_date_and_time(date_value: Any, time_value: Any) -> datetime | None:
 
 def _event_title(record: dict[str, Any], source: ScheduleSource) -> str:
     parts: list[str] = []
+    operation = str(record.get("TipoOperacao") or "").strip()
+    if operation:
+        parts.append(operation)
     for column in (
         source.label_field,
         "NumeroTransporte",
@@ -386,10 +390,13 @@ def build_schedule_event(record: dict[str, Any], source: ScheduleSource) -> Sche
         record.get(source.duration_text_field),
     )
     end = start + duration
+    explicit_end = parse_appsheet_datetime(record.get("FimPrevisto"))
+    if explicit_end is not None:
+        end = explicit_end
     if end <= start:
         end = start + DEFAULT_DURATION
 
-    color_name = str(record.get(source.color_field) or "")
+    color_name = str(record.get(source.color_field) or record.get("TipoOperacao") or "")
     status = str(
         record.get(source.status_field)
         or record.get("Status")
@@ -414,7 +421,7 @@ def build_schedule_event(record: dict[str, Any], source: ScheduleSource) -> Sche
         color_name=color_name,
         color_hex=resolve_color_hex(color_name, status),
         status=status,
-        table_name=source.table,
+        table_name=str(record.get("__event_table_name") or source.table),
         raw=record,
     )
 
@@ -487,11 +494,20 @@ class ScheduleService:
 
         if callable(self.row_provider):
             rows = list(self.row_provider(source.table) or [])
+            transport_by_id = self._transport_index() if source.table == "Agendamentos" else {}
             if source.table == "Agendamentos":
                 # Data/Hora é virtual no AppSheet: App formula = [Data prevista]
                 normalized = []
                 for row in rows:
                     item = dict(row)
+                    transport = transport_by_id.get(str(item.get("TransporteId") or "").strip())
+                    if transport:
+                        merged = dict(transport)
+                        merged.update(item)
+                        merged["__event_table_name"] = "Transportes"
+                        item = merged
+                    if not item.get("InicioPrevisto") and item.get("DataAgendamento"):
+                        item["InicioPrevisto"] = item.get("DataAgendamento")
                     if not item.get("Data/Hora") and item.get("Data prevista"):
                         item["Data/Hora"] = item.get("Data prevista")
                     if not item.get("Data Agendamento") and item.get("Data prevista"):
@@ -516,6 +532,17 @@ class ScheduleService:
         rows = self.client.find(source.table, selector=selector)
         self._cache[source.table] = rows
         return self._filter_operation(rows, source)
+
+    def _transport_index(self) -> dict[str, dict[str, Any]]:
+        if not callable(self.row_provider):
+            return {}
+        rows = list(self.row_provider("Transportes") or [])
+        result: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            key = str(row.get("TransporteId") or "").strip()
+            if key:
+                result[key] = dict(row)
+        return result
 
     @staticmethod
     def _filter_operation(rows: list[dict[str, Any]], source: ScheduleSource):

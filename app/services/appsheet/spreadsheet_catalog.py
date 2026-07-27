@@ -1,4 +1,4 @@
-"""Catálogo das planilhas Google do TSGJML-Terminal e mapeamento aba→tabela."""
+"""Catalogo historico de planilhas do Terminal e mapeamento aba para tabela."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ SPREADSHEET_LABELS: dict[str, str] = {
     "1xcRbRIcufUbTy1Znj6mfvT8fPliKgUtxiFXZPDcRlxE": "BaseDeDadosAppTSGJML-Estoque",
 }
 
-# Título da aba no Sheets → nome da tabela no manifesto AppSheet.
+# Titulo da aba no Sheets para nome da tabela no manifesto Terminal.
 SHEET_NAME_ALIASES: dict[str, str] = {
     "Janelas de Carregamento": "Janelas de carregamento",
     "Usuários": "Users",

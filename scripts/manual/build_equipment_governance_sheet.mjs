@@ -52,7 +52,7 @@ const sheets = [
         new Date(),
         "",
         "",
-        "Registro inicial criado para governanca SIGOT.",
+        "Registro inicial criado para governanca Expedire.",
       ],
     ],
   },
@@ -210,7 +210,7 @@ inspecoes.getRange("F2:F500").dataValidation = { rule: { type: "list", values: [
 inspecoes.getRange("G2:G500").dataValidation = { rule: { type: "list", values: ["Aprovada", "Com restricao", "Reprovada"] } };
 inspecoes.getRange("J2:J500").format.numberFormat = "yyyy-mm-dd";
 
-const outputPath = path.join(outputDir, "governanca_equipamentos_sigot.xlsx");
+const outputPath = path.join(outputDir, "governanca_equipamentos_expedire.xlsx");
 const preview = await workbook.render({ sheetName: "Equipamentos", autoCrop: "all", scale: 1, format: "png" });
 await fs.writeFile(path.join(outputDir, "preview_equipamentos.png"), new Uint8Array(await preview.arrayBuffer()));
 

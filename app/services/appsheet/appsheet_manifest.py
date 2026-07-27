@@ -1,4 +1,4 @@
-"""Carrega metadados do app TSGJML-Terminal a partir do OpenAPI exportado."""
+"""Carrega metadados do Terminal Expedire a partir do manifesto ativo."""
 
 from __future__ import annotations
 
@@ -9,37 +9,60 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import unquote
 
+from app.services.appsheet.amb_workspace import (
+    AMB_SHELL_SPECS,
+    MATERIAIS_EM_TRANSITO_COLUMNS,
+    MATERIAIS_EM_TRANSITO_TABLE,
+)
 from app.services.appsheet.canonical_operations import (
     CANONICAL_TABLE_HEADERS,
     OPERADORES_ATIVOS_COLUMNS,
     OPERADORES_ATIVOS_TABLE,
 )
+from app.services.appsheet.lotes_operacionais import (
+    IMAGENS_TABLE,
+    TIPOS_ANOMALIA,
+)
+from app.services.appsheet.equipamentos_indicadores import (
+    ALERTAS_PREVENTIVA_COLUMNS,
+    ALERTAS_PREVENTIVA_TABLE,
+    EQUIPAMENTOS_INDICADORES_COLUMNS,
+    EQUIPAMENTOS_INDICADORES_TABLE,
+    PECAS_ALERTAS_COLUMNS,
+    PECAS_CRITICAS_ALERTAS_TABLE,
+)
+from app.services.appsheet.inventario_rotativo import (
+    INVENTARIO_ROTATIVO_COLUMNS,
+    INVENTARIO_ROTATIVO_TABLE,
+)
+from app.services.appsheet.reconciliacao_sap import (
+    RECONCILIACAO_SAP_COLUMNS,
+    RECONCILIACAO_SAP_TABLE,
+    SAP_FIORI_OPERACOES_TABLE,
+)
+from app.services.appsheet.amb_workspace import COMMON_COLUMNS as AMB_COMMON_COLUMNS
+
 from app.services.appsheet.checklist_normalizado import (
     CHECKLIST_NORMALIZADO_COLUMNS,
     CHECKLIST_NORMALIZADO_TABLE,
 )
 from app.services.appsheet.checklists_operacionais import OPERATIONAL_CHECKLIST_SPECS
-from app.services.appsheet.coleta_saida_enxuta import (
-    COLETA_SAIDA_ENXUTA_COLUMNS,
-    COLETA_SAIDA_ENXUTA_TABLE,
-)
 from app.services.appsheet.column_types import ColumnTypeInfo, resolve_appsheet_type
-from app.services.appsheet.devolucoes_sigot import DEVOLUCOES_SIGOT_COLUMNS, DEVOLUCOES_SIGOT_TABLE
 from app.services.appsheet.estoque_atual import ESTOQUE_ATUAL_COLUMNS, ESTOQUE_ATUAL_TABLE
 from app.services.appsheet.eventos_lote import EVENTOS_LOTE_COLUMNS, EVENTOS_LOTE_TABLE
-from app.services.appsheet.homologacao_sigot import (
-    HOMOLOGACAO_SIGOT_COLUMNS,
-    HOMOLOGACAO_SIGOT_TABLE,
+from app.services.appsheet.homologacao_terminal import (
+    HOMOLOGACAO_TERMINAL_COLUMNS,
+    HOMOLOGACAO_TERMINAL_TABLE,
 )
-from app.services.appsheet.requisitos_amb2026_sigot import (
-    REQUISITOS_AMB2026_SIGOT_COLUMNS,
-    REQUISITOS_AMB2026_SIGOT_TABLE,
+from app.services.appsheet.requisitos_amb2026_terminal import (
+    REQUISITOS_AMB2026_TERMINAL_COLUMNS,
+    REQUISITOS_AMB2026_TERMINAL_TABLE,
 )
 from app.services.appsheet.table_views import display_columns_for, is_hidden_column, references_for
 from app.services.appsheet.terminal_domains import DOMAIN_ORDER, table_domain
-from app.services.appsheet.transportes_sigot import (
-    TRANSPORTES_SIGOT_COLUMNS,
-    TRANSPORTES_SIGOT_TABLE,
+from app.services.appsheet.transportes_terminal import (
+    TRANSPORTES_TERMINAL_COLUMNS,
+    TRANSPORTES_TERMINAL_TABLE,
 )
 from app.services.equipment_governance_service import EQUIPMENT_TABLE_HEADERS
 
@@ -119,7 +142,13 @@ class AppSheetManifest:
         return [(domain_id, seen[domain_id]) for domain_id, _ in DOMAIN_ORDER if domain_id in seen]
 
     def tables_for_domain(self, domain_id: str) -> list[TableDefinition]:
-        tables = [table for table in self.tables.values() if table.domain_id == domain_id]
+        from app.services.appsheet.data_policy import is_hidden_infrastructure_table
+
+        tables = [
+            table
+            for table in self.tables.values()
+            if table.domain_id == domain_id and not is_hidden_infrastructure_table(table.name)
+        ]
         return sorted(tables, key=lambda item: (item.priority, item.name.lower()))
 
     def get_table(self, table_name: str) -> TableDefinition | None:
@@ -134,10 +163,10 @@ class AppSheetManifest:
     @staticmethod
     def default_openapi_path() -> Path:
         root = Path(__file__).resolve().parents[3]
-        primary = root / "docs" / "appsheet-terminal-openapi.json"
+        primary = root / "docs" / "terminal-openapi-legacy.json"
         if primary.exists():
             return primary
-        return root / "docs" / "{appsheet-terminal-openapi.json"
+        return root / "docs" / "terminal-openapi-legacy.json"
 
     @classmethod
     def from_openapi(cls, data: dict) -> AppSheetManifest:
@@ -243,6 +272,441 @@ class AppSheetManifest:
                 priority=priority,
             )
 
+        if "Base de Lotes" not in tables:
+            base_domain_id, base_domain_label, base_priority = table_domain("Base de Lotes")
+            base_columns = (
+                "Row Id",
+                "Lote",
+                "Número NF",
+                "Numero NF",
+                "Material",
+                "Desc.Material",
+                "Peso Corrigido",
+                "Peso Expedido",
+                "Transporte",
+                "Carregamento",
+                "Placa Veículo",
+                "Tipo NF",
+                "Bloqueado",
+                "Cliente",
+                "Data NF",
+            )
+            tables["Base de Lotes"] = TableDefinition(
+                name="Base de Lotes",
+                domain_id=base_domain_id,
+                domain_label=base_domain_label,
+                columns=tuple(
+                    TableColumn(
+                        name=column,
+                        data_type="number"
+                        if column in {"Peso Corrigido", "Peso Expedido"}
+                        else "string",
+                        required=column == "Row Id",
+                        type_info=resolve_appsheet_type(
+                            column_name=column,
+                            openapi_type="number"
+                            if column in {"Peso Corrigido", "Peso Expedido"}
+                            else "string",
+                            is_key=column == "Row Id",
+                        ),
+                    )
+                    for column in base_columns
+                ),
+                key_columns=("Row Id",),
+                crud=frozenset({"Find"}),
+                actions=(),
+                priority=base_priority,
+            )
+
+        for programacoes_name in ("Programações",):
+            if programacoes_name not in tables:
+                domain_id, domain_label, priority = table_domain(programacoes_name)
+                program_columns = (
+                    "Chave",
+                    "Data de Carregamento",
+                    "DataPrevista",
+                    "Data de entrega",
+                    "Data e Hora de Criação",
+                    "Color",
+                    "Cor Execução",
+                    "Status",
+                    "Status Execução",
+                    "Situação",
+                    "Cliente",
+                    "Nome Cliente",
+                    "Solicitante",
+                    "Material",
+                    "Quantidade",
+                    "Quantidade Total",
+                    "Total Separado",
+                    "Total Expedido",
+                )
+                number_columns = {
+                    "Quantidade",
+                    "Quantidade Total",
+                    "Total Separado",
+                    "Total Expedido",
+                }
+                color_enums = ("Red", "Yellow", "Green", "Blue", "Orange", "Gray")
+                tables[programacoes_name] = TableDefinition(
+                    name=programacoes_name,
+                    domain_id=domain_id,
+                    domain_label=domain_label,
+                    columns=tuple(
+                        TableColumn(
+                            name=column,
+                            data_type="number" if column in number_columns else "string",
+                            required=column == "Chave",
+                            enum_values=color_enums
+                            if column in {"Color", "Cor Execução"}
+                            else (),
+                            type_info=resolve_appsheet_type(
+                                column_name=column,
+                                openapi_type="number" if column in number_columns else "string",
+                                openapi_format="date"
+                                if column in {"Data de Carregamento", "Data de entrega"}
+                                else "date-time"
+                                if column in {"DataPrevista", "Data e Hora de Criação"}
+                                else None,
+                                enum_values=color_enums
+                                if column in {"Color", "Cor Execução"}
+                                else (),
+                                is_key=column == "Chave",
+                                is_ref=column == "Cliente",
+                                ref_table="Clientes" if column == "Cliente" else None,
+                                ref_key="CLIENTE" if column == "Cliente" else None,
+                                is_enum_list=column == "Cliente",
+                            ),
+                        )
+                        for column in program_columns
+                    ),
+                    key_columns=("Chave",),
+                    crud=frozenset({"Find", "Add", "Edit", "Delete"}),
+                    actions=(),
+                    priority=priority,
+                )
+
+        if "Prioridades Materiais" not in tables:
+            domain_id, domain_label, priority = table_domain("Prioridades Materiais")
+            material_columns = (
+                "Chave",
+                "Programação",
+                "Material",
+                "Info1",
+                "Status",
+                "Status Execução",
+                "Status Fiscal",
+                "Cor Execução",
+                "Color",
+                "Data Prevista",
+                "Quantidade Solicitada",
+                "Quantidade em estoque",
+                "Quantidade Separada",
+                "Quantidade Atendida",
+                "Quantidade Expedida",
+            )
+            material_number_columns = {
+                "Quantidade Solicitada",
+                "Quantidade em estoque",
+                "Quantidade Separada",
+                "Quantidade Atendida",
+                "Quantidade Expedida",
+            }
+            color_enums = ("Red", "Yellow", "Green", "Blue", "Orange", "Gray")
+            tables["Prioridades Materiais"] = TableDefinition(
+                name="Prioridades Materiais",
+                domain_id=domain_id,
+                domain_label=domain_label,
+                columns=tuple(
+                    TableColumn(
+                        name=column,
+                        data_type="number" if column in material_number_columns else "string",
+                        required=column == "Chave",
+                        enum_values=color_enums
+                        if column in {"Color", "Cor Execução"}
+                        else (),
+                        type_info=resolve_appsheet_type(
+                            column_name=column,
+                            openapi_type="number"
+                            if column in material_number_columns
+                            else "string",
+                            openapi_format="date" if column == "Data Prevista" else None,
+                            enum_values=color_enums
+                            if column in {"Color", "Cor Execução"}
+                            else (),
+                            is_key=column == "Chave",
+                            is_ref=column == "Programação",
+                            ref_table="Programações" if column == "Programação" else None,
+                            ref_key="Chave" if column == "Programação" else None,
+                        ),
+                    )
+                    for column in material_columns
+                ),
+                key_columns=("Chave",),
+                crud=frozenset({"Find", "Add", "Edit", "Delete"}),
+                actions=(),
+                priority=priority,
+            )
+
+        if "Produtos" not in tables:
+            domain_id, domain_label, priority = table_domain("Produtos")
+            produto_columns = (
+                "Material",
+                "Descrição",
+                "Cliente",
+                "Aço",
+                "Bitola",
+                "GV",
+                "NQ",
+            )
+            tables["Produtos"] = TableDefinition(
+                name="Produtos",
+                domain_id=domain_id,
+                domain_label=domain_label,
+                columns=tuple(
+                    TableColumn(
+                        name=column,
+                        data_type="string",
+                        required=column == "Material",
+                        type_info=resolve_appsheet_type(
+                            column_name=column,
+                            openapi_type="string",
+                            is_key=column == "Material",
+                        ),
+                    )
+                    for column in produto_columns
+                ),
+                key_columns=("Material",),
+                crud=frozenset({"Find", "Add", "Edit", "Delete"}),
+                actions=(),
+                priority=priority,
+            )
+
+        if "Clientes" not in tables:
+            domain_id, domain_label, priority = table_domain("Clientes")
+            cliente_columns = (
+                "CNPJ",
+                "CLIENTE",
+                "Cidade",
+                "UF",
+                "Endereco",
+                "Endereço",
+                "CEP",
+                "Status",
+                "Tipo",
+            )
+            tables["Clientes"] = TableDefinition(
+                name="Clientes",
+                domain_id=domain_id,
+                domain_label=domain_label,
+                columns=tuple(
+                    TableColumn(
+                        name=column,
+                        data_type="string",
+                        required=column in {"CNPJ", "CLIENTE"},
+                        type_info=resolve_appsheet_type(
+                            column_name=column,
+                            openapi_type="string",
+                            is_key=column == "CNPJ",
+                        ),
+                    )
+                    for column in cliente_columns
+                ),
+                key_columns=("CNPJ",),
+                crud=frozenset({"Find", "Add", "Edit", "Delete"}),
+                actions=(),
+                priority=priority,
+            )
+
+        if "Transportadores" not in tables:
+            domain_id, domain_label, priority = table_domain("Transportadores")
+            transportador_columns = (
+                "CNPJ26",
+                "Nome",
+                "Email",
+                "Mun",
+                "UF",
+                "IE",
+                "Status",
+                "Tipo",
+            )
+            tables["Transportadores"] = TableDefinition(
+                name="Transportadores",
+                domain_id=domain_id,
+                domain_label=domain_label,
+                columns=tuple(
+                    TableColumn(
+                        name=column,
+                        data_type="string",
+                        required=column in {"CNPJ26", "Nome"},
+                        type_info=resolve_appsheet_type(
+                            column_name=column,
+                            openapi_type="string",
+                            is_key=column == "CNPJ26",
+                        ),
+                    )
+                    for column in transportador_columns
+                ),
+                key_columns=("CNPJ26",),
+                crud=frozenset({"Find", "Add", "Edit", "Delete"}),
+                actions=(),
+                priority=priority,
+            )
+
+        for localizacao_name in ("Localização", "Localizacao"):
+            if localizacao_name in tables:
+                continue
+            domain_id, domain_label, priority = table_domain("Localização")
+            localizacao_columns = (
+                "Chave",
+                "Localização",
+                "Localizacao",
+                "Endereco",
+                "Area",
+                "Status",
+                "Observacoes",
+            )
+            tables[localizacao_name] = TableDefinition(
+                name=localizacao_name,
+                domain_id=domain_id,
+                domain_label=domain_label,
+                columns=tuple(
+                    TableColumn(
+                        name=column,
+                        data_type="string",
+                        required=column == "Chave",
+                        type_info=resolve_appsheet_type(
+                            column_name=column,
+                            openapi_type="string",
+                            is_key=column == "Chave",
+                        ),
+                    )
+                    for column in localizacao_columns
+                ),
+                key_columns=("Chave",),
+                crud=frozenset({"Find", "Add", "Edit", "Delete"}),
+                actions=(),
+                priority=priority,
+            )
+
+        if "Users" not in tables:
+            domain_id, domain_label, priority = table_domain("Users")
+            users_columns = (
+                "CPF",
+                "Nome",
+                "Email",
+                "Usuario",
+                "Usuário",
+                "Funcao",
+                "Função",
+                "Filial",
+                "Celular",
+                "Status",
+            )
+            tables["Users"] = TableDefinition(
+                name="Users",
+                domain_id=domain_id,
+                domain_label=domain_label,
+                columns=tuple(
+                    TableColumn(
+                        name=column,
+                        data_type="string",
+                        required=column == "CPF",
+                        type_info=resolve_appsheet_type(
+                            column_name=column,
+                            openapi_type="string",
+                            is_key=column == "CPF",
+                        ),
+                    )
+                    for column in users_columns
+                ),
+                key_columns=("CPF",),
+                crud=frozenset({"Find", "Add", "Edit", "Delete"}),
+                actions=(),
+                priority=priority,
+            )
+
+        if "Motoristas" not in tables:
+            domain_id, domain_label, priority = table_domain("Motoristas")
+            motorista_columns = (
+                "CPF",
+                "Nome",
+                "CNH",
+                "Empresa",
+                "Situacao Motorista",
+                "Vencimento CNH",
+                "Vencimento credencial",
+                "Cavalo Atual",
+                "Carreta Atual",
+                "Ativo",
+                "Status",
+            )
+            tables["Motoristas"] = TableDefinition(
+                name="Motoristas",
+                domain_id=domain_id,
+                domain_label=domain_label,
+                columns=tuple(
+                    TableColumn(
+                        name=column,
+                        data_type="string",
+                        required=column == "CPF",
+                        enum_values=("Ativo", "Inativo") if column == "Ativo" else (),
+                        type_info=resolve_appsheet_type(
+                            column_name=column,
+                            openapi_type="string",
+                            enum_values=("Ativo", "Inativo")
+                            if column == "Ativo"
+                            else (),
+                            is_key=column == "CPF",
+                        ),
+                    )
+                    for column in motorista_columns
+                ),
+                key_columns=("CPF",),
+                crud=frozenset({"Find", "Add", "Edit", "Delete"}),
+                actions=(),
+                priority=priority,
+            )
+        else:
+            # Garante colunas usadas pelos templates de input.
+            motoristas = tables["Motoristas"]
+            existing = {column.name for column in motoristas.columns}
+            extra = [
+                column
+                for column in (
+                    "Empresa",
+                    "Situacao Motorista",
+                    "Vencimento CNH",
+                    "Vencimento credencial",
+                    "Status",
+                )
+                if column not in existing
+            ]
+            if extra:
+                tables["Motoristas"] = TableDefinition(
+                    name=motoristas.name,
+                    domain_id=motoristas.domain_id,
+                    domain_label=motoristas.domain_label,
+                    columns=tuple(
+                        list(motoristas.columns)
+                        + [
+                            TableColumn(
+                                name=column,
+                                data_type="string",
+                                type_info=resolve_appsheet_type(
+                                    column_name=column,
+                                    openapi_type="string",
+                                ),
+                            )
+                            for column in extra
+                        ]
+                    ),
+                    key_columns=motoristas.key_columns,
+                    crud=motoristas.crud,
+                    actions=motoristas.actions,
+                    priority=motoristas.priority,
+                )
+
         virtual_domain_id, virtual_domain_label, virtual_priority = table_domain(ESTOQUE_ATUAL_TABLE)
         tables[ESTOQUE_ATUAL_TABLE] = TableDefinition(
             name=ESTOQUE_ATUAL_TABLE,
@@ -251,11 +715,15 @@ class AppSheetManifest:
             columns=tuple(
                 TableColumn(
                     name=column,
-                    data_type="number" if column in {"Peso Atual", "Peso Recebido"} else "string",
+                    data_type="number"
+                    if column in {"Peso Atual", "Peso Recebido", "Peso Expedido"}
+                    else "string",
                     required=column == "Lote",
                     type_info=resolve_appsheet_type(
                         column_name=column,
-                        openapi_type="number" if column in {"Peso Atual", "Peso Recebido"} else "string",
+                        openapi_type="number"
+                        if column in {"Peso Atual", "Peso Recebido", "Peso Expedido"}
+                        else "string",
                         is_key=column == "Lote",
                     ),
                 )
@@ -277,25 +745,33 @@ class AppSheetManifest:
                     name=column,
                     data_type="number" if column == "Peso" else "string",
                     required=column == "EventoId",
+                    enum_values=TIPOS_ANOMALIA if column == "TipoAnomalia" else (),
                     type_info=resolve_appsheet_type(
                         column_name=column,
                         openapi_type="number" if column == "Peso" else "string",
+                        openapi_format="date-time"
+                        if column in {"Data Evento", "DataResolucao"}
+                        else None,
+                        enum_values=TIPOS_ANOMALIA if column == "TipoAnomalia" else (),
                         is_key=column == "EventoId",
+                        is_ref=column == "SapRef",
+                        ref_table="Lotes Operacionais" if column == "SapRef" else None,
+                        ref_key="Lote" if column == "SapRef" else None,
                     ),
                 )
                 for column in EVENTOS_LOTE_COLUMNS
             ),
             key_columns=("EventoId",),
-            crud=frozenset(),
+            crud=frozenset({"Find", "Add", "Edit", "Delete"}),
             actions=(),
             priority=event_priority,
         )
 
         transport_domain_id, transport_domain_label, transport_priority = table_domain(
-            TRANSPORTES_SIGOT_TABLE
+            TRANSPORTES_TERMINAL_TABLE
         )
-        tables[TRANSPORTES_SIGOT_TABLE] = TableDefinition(
-            name=TRANSPORTES_SIGOT_TABLE,
+        tables[TRANSPORTES_TERMINAL_TABLE] = TableDefinition(
+            name=TRANSPORTES_TERMINAL_TABLE,
             domain_id=transport_domain_id,
             domain_label=transport_domain_label,
             columns=tuple(
@@ -328,38 +804,12 @@ class AppSheetManifest:
                         ),
                     ),
                 )
-                for column in TRANSPORTES_SIGOT_COLUMNS
+                for column in TRANSPORTES_TERMINAL_COLUMNS
             ),
             key_columns=("TransporteId",),
             crud=frozenset(),
             actions=(),
             priority=transport_priority,
-        )
-
-        coleta_domain_id, coleta_domain_label, coleta_priority = table_domain(
-            COLETA_SAIDA_ENXUTA_TABLE
-        )
-        tables[COLETA_SAIDA_ENXUTA_TABLE] = TableDefinition(
-            name=COLETA_SAIDA_ENXUTA_TABLE,
-            domain_id=coleta_domain_id,
-            domain_label=coleta_domain_label,
-            columns=tuple(
-                TableColumn(
-                    name=column,
-                    data_type="number" if column == "Peso" else "string",
-                    required=column == "SaidaId",
-                    type_info=resolve_appsheet_type(
-                        column_name=column,
-                        openapi_type="number" if column == "Peso" else "string",
-                        is_key=column == "SaidaId",
-                    ),
-                )
-                for column in COLETA_SAIDA_ENXUTA_COLUMNS
-            ),
-            key_columns=("SaidaId",),
-            crud=frozenset(),
-            actions=(),
-            priority=coleta_priority,
         )
 
         virtual_specs = (
@@ -370,22 +820,67 @@ class AppSheetManifest:
                 {"ChecklistId": "string"},
             ),
             (
-                DEVOLUCOES_SIGOT_TABLE,
-                DEVOLUCOES_SIGOT_COLUMNS,
-                "DevolucaoId",
-                {"DevolucaoId": "string"},
-            ),
-            (
-                HOMOLOGACAO_SIGOT_TABLE,
-                HOMOLOGACAO_SIGOT_COLUMNS,
+                HOMOLOGACAO_TERMINAL_TABLE,
+                HOMOLOGACAO_TERMINAL_COLUMNS,
                 "ItemId",
                 {"ItemId": "string"},
             ),
             (
-                REQUISITOS_AMB2026_SIGOT_TABLE,
-                REQUISITOS_AMB2026_SIGOT_COLUMNS,
+                REQUISITOS_AMB2026_TERMINAL_TABLE,
+                REQUISITOS_AMB2026_TERMINAL_COLUMNS,
                 "RequisitoId",
                 {"RequisitoId": "string"},
+            ),
+            (
+                MATERIAIS_EM_TRANSITO_TABLE,
+                MATERIAIS_EM_TRANSITO_COLUMNS,
+                "TransporteId",
+                {"TransporteId": "string", "Qtd NFs": "number"},
+            ),
+            (
+                INVENTARIO_ROTATIVO_TABLE,
+                INVENTARIO_ROTATIVO_COLUMNS,
+                "RegistroId",
+                {"RegistroId": "string", "PesoSistema": "number", "PesoContado": "number", "DivergenciaKg": "number"},
+            ),
+            (
+                RECONCILIACAO_SAP_TABLE,
+                RECONCILIACAO_SAP_COLUMNS,
+                "RegistroId",
+                {"RegistroId": "string"},
+            ),
+            (
+                SAP_FIORI_OPERACOES_TABLE,
+                AMB_COMMON_COLUMNS,
+                "RegistroId",
+                {"RegistroId": "string"},
+            ),
+            (
+                EQUIPAMENTOS_INDICADORES_TABLE,
+                EQUIPAMENTOS_INDICADORES_COLUMNS,
+                "EquipamentoId",
+                {"EquipamentoId": "string"},
+            ),
+            (
+                ALERTAS_PREVENTIVA_TABLE,
+                ALERTAS_PREVENTIVA_COLUMNS,
+                "RegistroId",
+                {"RegistroId": "string"},
+            ),
+            (
+                PECAS_CRITICAS_ALERTAS_TABLE,
+                PECAS_ALERTAS_COLUMNS,
+                "RegistroId",
+                {"RegistroId": "string"},
+            ),
+            *(
+                (
+                    spec.table_name,
+                    spec.columns,
+                    spec.key_column,
+                    {spec.key_column: "string"},
+                )
+                for spec in AMB_SHELL_SPECS
             ),
         )
         for table_name, columns, key_column, type_overrides in virtual_specs:
@@ -506,19 +1001,44 @@ class AppSheetManifest:
             )
 
         canonical_refs = {
+            ("Agendamentos", "TransporteId"): ("Transportes", "TransporteId"),
+            ("Agendamentos", "JanelaId"): ("Janelas", "JanelaId"),
+            ("Agendamentos", "ResponsavelAgendamentoId"): ("Users", "CPF"),
+            ("AgendamentoEventos", "AgendamentoId"): ("Agendamentos", "AgendamentoId"),
+            ("AgendamentoEventos", "TransporteId"): ("Transportes", "TransporteId"),
+            ("AgendamentoEventos", "ResponsavelId"): ("Users", "CPF"),
             ("Transportes", "Transportadora"): ("Transportadores", "CNPJ26"),
-            ("Transportes", "MotoristaId"): ("Motoristas", "CPF"),
             ("Transportes", "OperadorId"): (OPERADORES_ATIVOS_TABLE, "OperadorId"),
             ("Transportes", "ConferenteId"): ("Users", "CPF"),
             ("Transportes", "ResponsavelId"): ("Users", "CPF"),
             ("Transportes", "Destino"): ("Clientes", "CNPJ"),
-            ("Transportes", "Cliente"): ("Clientes", "CNPJ"),
+            ("Transportes", "MotoristaId"): ("Motoristas", "CPF"),
+            ("Transportes", "MotoristaAtualId"): ("Motoristas", "CPF"),
             ("Transportes", "VeiculoCavaloId"): ("Veiculos", "VeiculoId"),
+            ("Transportes", "VeiculoCavaloAtualId"): ("Veiculos", "VeiculoId"),
             ("Transportes", "VeiculoCarreta1Id"): ("Veiculos", "VeiculoId"),
+            ("Transportes", "VeiculoCarreta1AtualId"): ("Veiculos", "VeiculoId"),
             ("Transportes", "VeiculoCarreta2Id"): ("Veiculos", "VeiculoId"),
-            ("Coletas", "TransporteId"): ("Transportes", "TransporteId"),
-            ("Coletas", "OperadorId"): (OPERADORES_ATIVOS_TABLE, "OperadorId"),
+            ("Transportes", "VeiculoCarreta2AtualId"): ("Veiculos", "VeiculoId"),
+            ("TransporteMotoristas", "TransporteId"): ("Transportes", "TransporteId"),
+            ("TransporteMotoristas", "MotoristaId"): ("Motoristas", "CPF"),
+            ("TransporteMotoristas", "ResponsavelId"): ("Users", "CPF"),
+            ("TransporteVeiculos", "TransporteId"): ("Transportes", "TransporteId"),
+            ("TransporteVeiculos", "VeiculoId"): ("Veiculos", "VeiculoId"),
+            ("TransporteVeiculos", "ResponsavelId"): ("Users", "CPF"),
             ("Notas Fiscais Transporte", "TransporteId"): ("Transportes", "TransporteId"),
+            ("Base de Lotes", "Numero NF"): ("Notas Fiscais Transporte", "Numero"),
+            ("Base de Lotes", "Número NF"): ("Notas Fiscais Transporte", "Numero"),
+            ("Lotes Operacionais", "NotaFiscalAtualId"): ("Notas Fiscais", "NotaFiscalId"),
+            ("Notas Fiscais do Lote", "LoteId"): ("Lotes Operacionais", "LoteId"),
+            ("Notas Fiscais do Lote", "NotaFiscalId"): ("Notas Fiscais", "NotaFiscalId"),
+            ("Transportes do Lote", "LoteId"): ("Lotes Operacionais", "LoteId"),
+            ("Transportes do Lote", "Lote"): ("Lotes Operacionais", "Lote"),
+            ("Transportes do Lote", "TransporteId"): ("Transportes", "TransporteId"),
+            ("Imagens", "EventoId"): ("Eventos do Lote", "EventoId"),
+            ("Imagens", "SapRef"): ("Lotes Operacionais", "Lote"),
+            ("Imagens", "LoteId"): ("Lotes Operacionais", "LoteId"),
+            ("Eventos do Lote", "SapRef"): ("Lotes Operacionais", "Lote"),
             ("Fotos Transporte", "TransporteId"): ("Transportes", "TransporteId"),
             ("Fotos Transporte", "UsuarioId"): ("Users", "CPF"),
             ("Veiculos", "TransportadoraId"): ("Transportadores", "CNPJ26"),
@@ -537,32 +1057,45 @@ class AppSheetManifest:
                             "Peso", "PesoPrevisto", "Volumes", "TaraKg", "PBTKg",
                             "CapacidadeKg", "ValorProdutos", "ValorFrete", "ValorSeguro",
                             "ValorDesconto", "ValorIPI", "ValorICMS", "ValorTotal",
-                            "PesoLiquido", "PesoBruto",
-                        } else "datetime" if column in {"DataPrevista", "DataHora"} else "string",
+                            "PesoLiquido", "PesoBruto", "PesoAtual", "PesoRecebido",
+                            "PesoExpedido",
+                        } else "datetime" if column in {
+                            "DataPrevista", "DataHora", "DataAgendada",
+                            "InicioPrevisto", "FimPrevisto", "InicioVigencia",
+                            "FimVigencia", "BloqueadoEm", "DesbloqueadoEm",
+                            "DataVinculo", "DataResolucao",
+                        } else "string",
                         required=column == key_column,
+                        enum_values=cls._canonical_enum_values(table_name, column),
                         type_info=resolve_appsheet_type(
                             column_name=column,
                             openapi_type="number" if column in {
                                 "Peso", "PesoPrevisto", "Volumes", "TaraKg", "PBTKg",
                                 "CapacidadeKg", "ValorProdutos", "ValorFrete", "ValorSeguro",
                                 "ValorDesconto", "ValorIPI", "ValorICMS", "ValorTotal",
-                                "PesoLiquido", "PesoBruto",
+                                "PesoLiquido", "PesoBruto", "PesoAtual", "PesoRecebido",
+                                "PesoExpedido",
                             } else "string",
                             openapi_format="date-time"
-                            if column in {"DataPrevista", "DataHora"}
+                            if column in {
+                                "DataPrevista", "DataHora", "DataAgendada",
+                                "InicioPrevisto", "FimPrevisto", "InicioVigencia",
+                                "FimVigencia", "BloqueadoEm", "DesbloqueadoEm",
+                                "DataVinculo", "DataResolucao",
+                            }
                             else None,
-                            enum_values=("Descarga", "Carregamento")
-                            if table_name == "Transportes" and column == "TipoOperacao"
-                            else (),
+                            enum_values=cls._canonical_enum_values(table_name, column),
                             is_key=column == key_column,
                             is_hidden=column in {
                                 "OrigemLegado", "IdLegado", "XMLConteudo", "ItensJSON",
                                 "CriadoPor", "AtualizadoPor",
-                            },
+                            } or (table_name == "Lotes Operacionais" and column == "Transportes"),
                             is_ref=(table_name, column) in canonical_refs,
                             ref_table=canonical_refs.get((table_name, column), (None, None))[0],
                             ref_key=canonical_refs.get((table_name, column), (None, None))[1],
-                            is_enum_list=table_name == "Transportes" and column == "Destino",
+                            is_enum_list=(
+                                (table_name == "Transportes" and column == "Destino")
+                            ),
                         ),
                     )
                     for column in headers
@@ -597,9 +1130,17 @@ class AppSheetManifest:
             priority=priority,
         )
 
+        from app.services.appsheet.data_policy import is_active_terminal_table
+
+        tables = {
+            table_name: table
+            for table_name, table in tables.items()
+            if is_active_terminal_table(table_name)
+        }
+
         info = data.get("info") or {}
         return cls(
-            app_title=info.get("title", "TSGJML-Terminal"),
+            app_title=info.get("title", "Expedire Terminal"),
             app_version=info.get("version", ""),
             tables=tables,
         )
@@ -609,16 +1150,11 @@ class AppSheetManifest:
         mapping: dict[tuple[str, str], tuple[str, str]] = {}
         for table_name in {
             "Agendamentos",
-            "Entradas",
-            "Entrada de lotes",
-            "Descarga",
-            "Coleta Saída",
-            "Imagens",
-            "Avarias",
             "Programações",
             "Motoristas",
-            "Carretas",
             "Cavalos",
+            "Base de Lotes",
+            "Eventos do Lote",
         }:
             for reference in references_for(table_name):
                 if reference.reverse:
@@ -630,14 +1166,22 @@ class AppSheetManifest:
         # Autofill / AppDef refs adicionais
         extras = {
             ("Agendamentos", "Motorista"): ("Motoristas", "CPF"),
-            ("Agendamentos", "Carreta 1"): ("Carretas", "Carreta"),
-            ("Agendamentos", "Cavalo"): ("Cavalos", "Cavalo"),
+            ("Agendamentos", "Carreta 1"): ("Veiculos", "VeiculoId"),
+            ("Agendamentos", "Cavalo"): ("Veiculos", "VeiculoId"),
             ("Agendamentos", "Programação"): ("Programações", "Chave"),
-            ("Descarga", "Motorista"): ("Motoristas", "CPF"),
             ("Programações", "Solicitante"): ("Users", "Nome"),
             ("Programações", "Cliente"): ("Clientes", "CLIENTE"),
-            ("Entrada de lotes", "NFEVigente"): ("Entradas", "Row Id"),
-            ("Entrada de lotes", "NFE"): ("Entradas", "Row Id"),
+            ("Base de Lotes", "Numero NF"): ("Notas Fiscais Transporte", "Numero"),
+            ("Base de Lotes", "Número NF"): ("Notas Fiscais Transporte", "Numero"),
+            ("Lotes Operacionais", "NotaFiscalAtualId"): ("Notas Fiscais", "NotaFiscalId"),
+            ("Notas Fiscais do Lote", "LoteId"): ("Lotes Operacionais", "LoteId"),
+            ("Notas Fiscais do Lote", "NotaFiscalId"): ("Notas Fiscais", "NotaFiscalId"),
+            ("Transportes do Lote", "LoteId"): ("Lotes Operacionais", "LoteId"),
+            ("Transportes do Lote", "Lote"): ("Lotes Operacionais", "Lote"),
+            ("Transportes do Lote", "TransporteId"): ("Transportes", "TransporteId"),
+            ("Imagens", "EventoId"): ("Eventos do Lote", "EventoId"),
+            ("Imagens", "SapRef"): ("Lotes Operacionais", "Lote"),
+            ("Eventos do Lote", "SapRef"): ("Lotes Operacionais", "Lote"),
         }
         mapping.update(extras)
         return mapping
@@ -654,18 +1198,20 @@ class AppSheetManifest:
     @staticmethod
     def _infer_common_ref(column_name: str) -> tuple[str, str] | None:
         normalized = column_name.strip().casefold()
-        if normalized in {"motorista", "motoristaid"}:
+        if normalized in {"motorista", "motoristaid", "motoristaatualid"}:
             return "Motoristas", "CPF"
-        if normalized in {"cavalo", "veiculocavaloid"}:
-            return "Cavalos", "Cavalo"
+        if normalized in {"cavalo", "veiculocavaloid", "veiculocavaloatualid"}:
+            return "Veiculos", "VeiculoId"
         if normalized in {
             "carreta",
             "carreta 1",
             "carreta 2",
             "veiculocarreta1id",
             "veiculocarreta2id",
+            "veiculocarreta1atualid",
+            "veiculocarreta2atualid",
         }:
-            return "Carretas", "Carreta"
+            return "Veiculos", "VeiculoId"
         if normalized in {"transportadora", "transportadoraid"}:
             return "Transportadores", "CNPJ26"
         if normalized in {"cliente", "destino"}:
@@ -691,7 +1237,6 @@ class AppSheetManifest:
             "Inspecoes": "InspecaoId",
             "Checklists Empilhadeiras": "ChecklistId",
             "Pecas Criticas": "PecaId",
-            "Operadores": "OperadorId",
             "Documentos": "DocumentoId",
             "Movimentacoes": "MovimentacaoId",
             "Listas": "Categoria",
@@ -745,6 +1290,24 @@ class AppSheetManifest:
         if column_name in {"Responsavel", "Operador"}:
             return "Users", "CPF"
         return None
+
+    @staticmethod
+    def _canonical_enum_values(table_name: str, column_name: str) -> tuple[str, ...]:
+        if (
+            (table_name in {"Transportes", "Agendamentos"} and column_name == "TipoOperacao")
+            or (table_name == "Transportes do Lote" and column_name == "TipoOperacao")
+        ):
+            return ("Descarga", "Carregamento")
+        if column_name == "TipoAnomalia" and table_name in {
+            IMAGENS_TABLE,
+            "Eventos do Lote",
+        }:
+            return TIPOS_ANOMALIA
+        if table_name == "Lotes Operacionais" and column_name == "StatusFiscal":
+            return ("AG", "RE")
+        if table_name == "Lotes Operacionais" and column_name == "StatusOperacional":
+            return ("OK", "NOK", "Expedido", "SAP", "Em transito", "Recebido")
+        return ()
 
     @staticmethod
     def _equipment_enum_values(table_name: str, column_name: str) -> tuple[str, ...]:

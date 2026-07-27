@@ -1,8 +1,8 @@
-from app.controllers.base_controller import BaseController
+﻿from app.controllers.base_controller import BaseController
 
 
 class EquipmentController(BaseController):
-    """Controller da governanca de equipamentos SIGOT."""
+    """Controller da governanca de equipamentos Expedire."""
 
     def list_equipments(
         self,

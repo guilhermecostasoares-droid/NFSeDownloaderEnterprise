@@ -1,4 +1,4 @@
-import unittest
+﻿import unittest
 from unittest.mock import MagicMock
 
 from app.repositories.appsheet_cache_repository import AppSheetCacheRepository
@@ -18,15 +18,15 @@ class AppSheetCacheRepositoryTests(unittest.TestCase):
 
     def test_replace_and_list_rows(self):
         meta = self.cache.replace_table(
-            "Entradas",
+            "Notas Fiscais Transporte",
             [
                 {"Row Id": "1", "NF": "100"},
                 {"Row Id": "2", "NF": "200"},
             ],
         )
         self.assertEqual(meta["row_count"], 2)
-        self.assertTrue(self.cache.has_table("Entradas"))
-        rows = self.cache.list_rows("Entradas")
+        self.assertTrue(self.cache.has_table("Notas Fiscais Transporte"))
+        rows = self.cache.list_rows("Notas Fiscais Transporte")
         self.assertEqual(len(rows), 2)
         self.assertEqual({row["NF"] for row in rows}, {"100", "200"})
 
@@ -43,26 +43,81 @@ class AppSheetCacheRepositoryTests(unittest.TestCase):
         self.assertEqual([row["Documento"] for row in rows], ["A", "B"])
 
     def test_upsert_and_delete(self):
-        self.cache.replace_table("Entradas", [{"Row Id": "1", "NF": "100"}])
-        self.cache.upsert_rows("Entradas", [{"Row Id": "1", "NF": "111"}])
-        rows = self.cache.list_rows("Entradas")
+        self.cache.replace_table("Notas Fiscais Transporte", [{"Row Id": "1", "NF": "100"}])
+        self.cache.upsert_rows("Notas Fiscais Transporte", [{"Row Id": "1", "NF": "111"}])
+        rows = self.cache.list_rows("Notas Fiscais Transporte")
         self.assertEqual(rows[0]["NF"], "111")
-        self.cache.delete_rows("Entradas", [{"Row Id": "1"}])
-        self.assertFalse(self.cache.has_table("Entradas"))
+        self.cache.delete_rows("Notas Fiscais Transporte", [{"Row Id": "1"}])
+        self.assertFalse(self.cache.has_table("Notas Fiscais Transporte"))
 
     def test_find_rows_by_keys_uses_cached_identity(self):
         self.cache.replace_table(
-            "Entradas",
+            "Notas Fiscais Transporte",
             [
                 {"Row Id": "1", "NF": "100"},
                 {"Row Id": "2", "NF": "200"},
             ],
         )
 
-        rows = self.cache.find_rows_by_keys("Entradas", [{"Row Id": "2"}])
+        rows = self.cache.find_rows_by_keys("Notas Fiscais Transporte", [{"Row Id": "2"}])
 
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["NF"], "200")
+
+    def test_find_rows_by_values_exact_and_contains(self):
+        self.cache.replace_table(
+            "Lotes Operacionais",
+            [
+                {"Lote": "L1", "Transportes": "TR-1, TR-9"},
+                {"Lote": "L2", "Transportes": "TR-2"},
+                {"Lote": "L3", "Transportes": "TR-1"},
+            ],
+        )
+
+        exact = self.cache.find_rows_by_values(
+            "Lotes Operacionais",
+            ("Transportes",),
+            ["TR-1"],
+            match="exact",
+        )
+        self.assertEqual({row["Lote"] for row in exact}, {"L3"})
+
+        contains = self.cache.find_rows_by_values(
+            "Lotes Operacionais",
+            ("Transportes",),
+            ["TR-1"],
+            match="contains",
+        )
+        self.assertEqual({row["Lote"] for row in contains}, {"L1", "L3"})
+
+    def test_list_rows_filtered_supports_offset(self):
+        self.cache.replace_table(
+            "Eventos do Lote",
+            [
+                {"EventoId": "E1", "Lote": "L1", "Status": "OK"},
+                {"EventoId": "E2", "Lote": "L1", "Status": "OK"},
+                {"EventoId": "E3", "Lote": "L1", "Status": "OK"},
+                {"EventoId": "E4", "Lote": "L2", "Status": "OK"},
+            ],
+        )
+        page1 = self.cache.list_rows_filtered(
+            "Eventos do Lote",
+            predicates=[{"op": "eq", "columns": ("Lote",), "value": "L1"}],
+            limit=2,
+            offset=0,
+        )
+        page2 = self.cache.list_rows_filtered(
+            "Eventos do Lote",
+            predicates=[{"op": "eq", "columns": ("Lote",), "value": "L1"}],
+            limit=2,
+            offset=2,
+        )
+        self.assertEqual(len(page1), 2)
+        self.assertEqual(len(page2), 1)
+        self.assertEqual(
+            {row["EventoId"] for row in page1} | {row["EventoId"] for row in page2},
+            {"E1", "E2", "E3"},
+        )
 
 
 class TerminalServiceCacheTests(unittest.TestCase):
@@ -102,17 +157,19 @@ class TerminalServiceCacheTests(unittest.TestCase):
         self.client.find.assert_called_once()
 
     def test_operational_checklist_table_is_local_cache_backed(self):
-        row = self.service.add_rows(
-            CHECKLIST_ENTRADA_TABLE,
-            [
-                {
-                    "TransporteId": "TR-1",
-                    "Responsavel": "Joao",
-                    "ResultadoGeral": "Aprovado",
-                    "Item01": "S",
-                }
-            ],
-        )[0]
+        payload = {
+            "TransporteId": "TR-1",
+            "DataHora": "22/07/2026 14:41",
+            "Responsavel": "Joao",
+            "Motorista": "Carlos",
+            "PlacaCavalo": "ABC1D23",
+            "ResultadoGeral": "Aprovado",
+            "Status": "Concluido",
+            "FotosObrigatorias": "Sim",
+        }
+        for index in range(1, 11):
+            payload[f"Item{index:02d}"] = "S"
+        row = self.service.add_rows(CHECKLIST_ENTRADA_TABLE, [payload])[0]
 
         self.assertTrue(row["ChecklistEntradaId"])
         self.assertEqual(self.service.fetch_rows(CHECKLIST_ENTRADA_TABLE)[0]["TransporteId"], "TR-1")
@@ -128,39 +185,38 @@ class TerminalServiceCacheTests(unittest.TestCase):
 
     def test_estoque_atual_is_derived_from_cached_tables(self):
         self.cache.replace_table(
-            "Base de Lotes",
+            "Lotes Operacionais",
             [
                 {
-                    "Row Id": "sap-1",
+                    "LoteId": "L001",
                     "Lote": "L001",
+                    "NomeCliente": "Cliente A",
                     "Produto": "P01",
                     "Material": "M01",
-                    "Desc.Material": "Bobina",
-                    "Peso": "10",
+                    "DescricaoMaterial": "Bobina",
+                    "PesoRecebido": "10",
+                    "PesoAtual": "0",
+                    "StatusOperacional": "Expedido",
                 }
             ],
         )
         self.cache.replace_table(
-            "Entrada de lotes",
+            "Eventos do Lote",
             [
                 {
-                    "Chave": "ent-1",
-                    "Lotes": "L001",
+                    "EventoId": "evt-1",
+                    "Lote": "L001",
                     "SapRef": "sap-1",
                     "NF": "123",
-                    "Cliente": "111",
-                    "PesoLote": "10",
-                    "EndPatio": "loc-1",
-                    "Carregamento": "car-1",
-                    "_RowNumber": "10",
+                    "TipoEvento": "saida",
+                    "Status": "Expedido",
+                    "Peso": "10",
+                    "Localizacao": "loc-1",
+                    "Transporte": "car-1",
+                    "DataHora": "2026-07-21 10:00",
                 }
             ],
         )
-        self.cache.replace_table(
-            "Coleta Saída",
-            [{"Chave": "sai-1", "Lotes": "L001", "Transporte": "car-1", "_RowNumber": "11"}],
-        )
-        self.cache.replace_table("Clientes", [{"CNPJ": "111", "CLIENTE": "Cliente A"}])
         self.cache.replace_table("Localização", [{"Chave": "loc-1", "Localização": "Pátio A"}])
 
         meta = self.service.sync_table("Estoque Atual")
@@ -169,8 +225,9 @@ class TerminalServiceCacheTests(unittest.TestCase):
         self.assertEqual(meta["row_count"], 1)
         self.assertEqual(rows[0]["Lote"], "L001")
         self.assertEqual(rows[0]["Nome Cliente"], "Cliente A")
-        self.assertEqual(rows[0]["Localizacao Atual"], "Pátio A")
+        self.assertEqual(rows[0]["Peso Recebido"], "10")
         self.assertEqual(rows[0]["Peso Atual"], "0")
+        self.assertEqual(rows[0]["Peso Expedido"], "10")
         self.assertEqual(rows[0]["Status Operacional"], "Expedido")
         self.client.find.assert_not_called()
 
@@ -196,38 +253,26 @@ class TerminalServiceCacheTests(unittest.TestCase):
         self.assertEqual(row["__display__Transportadora"], "TRANSPORTES SAO GERALDO")
         self.assertEqual(row["__display__Destino"], "TRANSPORTES SAO GERALDO")
 
-    def test_eventos_do_lote_combines_child_event_tables(self):
+    def test_eventos_do_lote_uses_dedicated_event_table_only(self):
         self.cache.replace_table("Base de Lotes", [{"Row Id": "sap-1", "Lote": "L001"}])
-        self.cache.replace_table(
-            "Entrada de lotes",
-            [{"Chave": "ent-1", "Lotes": "L001", "DataDeRecebimento": "10/07/2026"}],
-        )
-        self.cache.replace_table(
-            "Coleta Saída",
-            [{"Chave": "sai-1", "Lotes": "L001", "Transporte": "car-1"}],
-        )
-        self.cache.replace_table(
-            "Rastro Localizações",
-            [{"Row ID": "ras-1", "Lote": "L001", "Endereço": "Pátio A"}],
-        )
-        self.cache.replace_table(
-            "Avarias",
-            [{"Row ID": "ava-1", "Lotes": "L001", "Tipo de Avaria": "Embalagem"}],
-        )
-        self.cache.replace_table(
-            "Imagens",
-            [{"Chave": "img-1", "Lote": "L001", "Imagem": "Imagens/img.jpg"}],
-        )
+        self.client.find.return_value = [
+            {
+                "EventoId": "evt-1",
+                "Lote": "L001",
+                "SapRef": "sap-1",
+                "TipoEvento": "entrada",
+            }
+        ]
 
         meta = self.service.sync_table("Eventos do Lote")
         rows = self.service.fetch_rows("Eventos do Lote")
 
-        self.assertEqual(meta["row_count"], 5)
-        self.assertEqual({row["Tipo Evento"] for row in rows}, {"Recepcao", "Saida", "Localizacao", "Avaria", "Imagem"})
-        self.assertTrue(all(row["SapRef"] == "sap-1" for row in rows))
-        self.client.find.assert_not_called()
+        self.assertEqual(meta["row_count"], 1)
+        self.assertEqual(rows[0]["TipoEvento"], "entrada")
+        self.assertEqual(rows[0]["SapRef"], "sap-1")
+        self.client.find.assert_called_once()
 
-    def test_transportes_sigot_combines_transport_sources(self):
+    def test_transportes_terminal_combines_transport_sources(self):
         self.cache.replace_table(
             "Agendamentos",
             [
@@ -244,99 +289,40 @@ class TerminalServiceCacheTests(unittest.TestCase):
             ],
         )
         self.cache.replace_table(
-            "Fila",
-            [{"Chave": "fila-1", "Transporte": "TR-1", "Status": "No patio", "Localização inicial": "Portaria"}],
-        )
-        self.cache.replace_table(
             "Base de Lotes",
             [{"Row Id": "sap-1", "Lote": "L001", "Transporte": "TR-1", "Número NF": "100"}],
         )
         self.cache.replace_table(
-            "Entrada de lotes",
-            [{"Chave": "ent-1", "Lotes": "L001", "Carregamento": "TR-1", "NF": "100"}],
-        )
-        self.cache.replace_table(
-            "Entradas",
-            [{"Row Id": "nf-1", "NF": "100", "Carregamento": "TR-1"}],
-        )
-        self.cache.replace_table(
-            "Coleta Saída",
-            [{"Chave": "sai-1", "Lotes": "L001", "Transporte": "TR-1"}],
+            "Eventos do Lote",
+            [{"EventoId": "sai-1", "Lote": "L001", "TipoEvento": "saida", "Transporte": "TR-1", "NF": "100"}],
         )
 
-        meta = self.service.sync_table("Transportes SIGOT")
-        rows = self.service.fetch_rows("Transportes SIGOT")
+        meta = self.service.sync_table("Transportes Terminal")
+        rows = self.service.fetch_rows("Transportes Terminal")
 
         self.assertEqual(meta["row_count"], 1)
         self.assertEqual(rows[0]["Transporte"], "TR-1")
         self.assertIn("Carregamento", rows[0]["Operacoes"])
-        self.assertIn("Fila", rows[0]["Operacoes"])
+        self.assertIn("saida", rows[0]["Operacoes"])
         self.assertEqual(rows[0]["Qtd Lotes"], "1")
         self.assertEqual(rows[0]["Qtd NFs"], "1")
         self.assertEqual(rows[0]["Qtd Saidas"], "1")
-        self.assertEqual(rows[0]["Localizacao Fila"], "Portaria")
-        self.client.find.assert_not_called()
-
-    def test_coleta_saida_enxuta_keeps_only_operational_fields(self):
-        self.cache.replace_table(
-            "Base de Lotes",
-            [{"Row Id": "sap-1", "Lote": "L001", "Material": "M01", "Número NF": "100"}],
-        )
-        self.cache.replace_table(
-            "Entrada de lotes",
-            [
-                {
-                    "Chave": "ent-1",
-                    "Lotes": "L001",
-                    "Cliente": "111",
-                    "Produto": "P01",
-                    "PesoLote": "10",
-                    "Carregamento": "TR-1",
-                    "Localizacao": "Patio A",
-                }
-            ],
-        )
-        self.cache.replace_table("Entradas", [{"Row Id": "nf-1", "NF": "100", "Cliente": "111"}])
-        self.cache.replace_table("Clientes", [{"CNPJ": "111", "CLIENTE": "Cliente A"}])
-        self.cache.replace_table(
-            "Coleta Saída",
-            [
-                {
-                    "Chave": "sai-1",
-                    "Lotes": "L001",
-                    "Transporte": "TR-1",
-                    "Peso Lote": "10",
-                    "Data de expedição": "16/07/2026",
-                    "Leitura": "ABC",
-                }
-            ],
-        )
-
-        meta = self.service.sync_table("Coleta Saída Enxuta")
-        rows = self.service.fetch_rows("Coleta Saída Enxuta")
-
-        self.assertEqual(meta["row_count"], 1)
-        self.assertEqual(rows[0]["SaidaId"], "sai-1")
-        self.assertEqual(rows[0]["Lote"], "L001")
-        self.assertEqual(rows[0]["SapRef"], "sap-1")
-        self.assertEqual(rows[0]["Nome Cliente"], "Cliente A")
-        self.assertEqual(rows[0]["Localizacao Origem"], "Patio A")
         self.client.find.assert_not_called()
 
     def test_sync_tables_deduplicates_and_defers_virtual_tables(self):
         ordered = TerminalService._ordered_sync_names(
-            ["Estoque Atual", "Coleta Saída", "Coleta Saída", "Coleta Saída Enxuta"]
+            ["Estoque Atual", "Eventos do Lote", "Eventos do Lote"]
         )
 
-        self.assertEqual(ordered, ["Coleta Saída", "Estoque Atual", "Coleta Saída Enxuta"])
+        self.assertEqual(ordered, ["Eventos do Lote", "Estoque Atual"])
 
 
     def test_sync_tables_blocks_reports_pages_and_backups(self):
         ordered = TerminalService._ordered_sync_names(
-            ["Agendamentos", "Pagina80", "Relatorios", "Frete carreteiro BackUp", "Descarga"]
+            ["Agendamentos", "Pagina80", "Relatorios", "Frete carreteiro BackUp"]
         )
 
-        self.assertEqual(ordered, ["Agendamentos", "Descarga"])
+        self.assertEqual(ordered, ["Agendamentos"])
 
     def test_sync_tables_uses_batch_find_when_available(self):
         class BatchClient:
@@ -348,7 +334,7 @@ class TerminalServiceCacheTests(unittest.TestCase):
                 self.limits = dict(limits or {})
                 return {
                     "Agendamentos": [{"_Id": "a1", "Transporte": "T1"}],
-                    "Descarga": [{"_Id": "d1", "Transporte": "D1"}],
+                    "Eventos do Lote": [{"EventoId": "e1", "Transporte": "T1"}],
                 }
 
             def find(self, *_args, **_kwargs):
@@ -357,68 +343,43 @@ class TerminalServiceCacheTests(unittest.TestCase):
         client = BatchClient()
         service = TerminalService(client, cache=self.cache)
 
-        results = service.sync_tables(["Agendamentos", "Descarga"])
+        results = service.sync_tables(["Agendamentos", "Eventos do Lote"])
 
-        self.assertEqual(client.calls, [["Agendamentos", "Descarga"]])
+        self.assertEqual(client.calls, [["Agendamentos", "Eventos do Lote"]])
         self.assertEqual(client.limits["Agendamentos"], 2500)
         self.assertEqual([result["row_count"] for result in results], [1, 1])
         self.assertTrue(self.cache.has_table("Agendamentos"))
-        self.assertTrue(self.cache.has_table("Descarga"))
+        self.assertTrue(self.cache.has_table("Eventos do Lote"))
 
     def test_checklist_normalizado_combines_checklist_sources(self):
         self.cache.replace_table(
-            "CheckList Carregamento",
-            [{"Chave": "chk-1", "Transporte": "TR-1", "Status": "OK", "Operador": "Ana"}],
+            "Checklist Entrada Operacional",
+            [{"ChecklistEntradaId": "chk-1", "TransporteId": "TR-1", "ResultadoGeral": "OK", "Responsavel": "Ana"}],
         )
         self.cache.replace_table(
-            "CheckList descarga",
-            [{"Chave": "chk-2", "Transporte": "TR-2", "ChecklistOk": "Nao", "Conferente": "Joao"}],
+            "Checklist Veiculo Operacional",
+            [{"ChecklistVeiculoId": "chk-2", "TransporteId": "TR-2", "Item01": "Nao", "Responsavel": "Joao"}],
         )
 
         meta = self.service.sync_table("Checklist Normalizado")
         rows = self.service.fetch_rows("Checklist Normalizado")
 
         self.assertEqual(meta["row_count"], 2)
-        self.assertEqual({row["Tipo Checklist"] for row in rows}, {"Carregamento", "Descarga"})
-        self.assertIn("ChecklistOk", rows[1]["Pendencias"])
+        self.assertEqual({row["Tipo Checklist"] for row in rows}, {"Entrada", "Veiculo"})
+        self.assertIn("Item01", rows[1]["Pendencias"])
 
-    def test_devolucoes_sigot_combines_devolution_sources(self):
-        self.cache.replace_table("Base de Lotes", [{"Row Id": "sap-1", "Lote": "L001"}])
-        self.cache.replace_table("Clientes", [{"CNPJ": "111", "CLIENTE": "Cliente A"}])
-        self.cache.replace_table(
-            "Entrada de lotes",
-            [
-                {
-                    "Chave": "ent-1",
-                    "Lotes": "L001",
-                    "Cliente": "111",
-                    "NFEDevolutiva": "9001",
-                    "DataDevolucao": "16/07/2026",
-                    "Carregamento": "TR-1",
-                }
-            ],
-        )
+    def test_homologacao_terminal_reports_core_checks(self):
+        meta = self.service.sync_table("Homologacao Expedire")
+        rows = self.service.fetch_rows("Homologacao Expedire")
 
-        meta = self.service.sync_table("Devolucoes SIGOT")
-        rows = self.service.fetch_rows("Devolucoes SIGOT")
-
-        self.assertEqual(meta["row_count"], 1)
-        self.assertEqual(rows[0]["Lote"], "L001")
-        self.assertEqual(rows[0]["SapRef"], "sap-1")
-        self.assertEqual(rows[0]["Nome Cliente"], "Cliente A")
-
-    def test_homologacao_sigot_reports_core_checks(self):
-        meta = self.service.sync_table("Homologacao SIGOT")
-        rows = self.service.fetch_rows("Homologacao SIGOT")
-
-        self.assertGreaterEqual(meta["row_count"], 12)
-        self.assertIn("Views obrigatorias SIGOT", {row["Frente"] for row in rows})
-        requisitos = [row for row in rows if row["ItemId"] == "requisitos_amb2026_sigot"]
+        self.assertGreaterEqual(meta["row_count"], 11)
+        self.assertIn("Views obrigatorias Expedire", {row["Frente"] for row in rows})
+        requisitos = [row for row in rows if row["ItemId"] == "requisitos_amb2026_terminal"]
         self.assertEqual(requisitos[0]["Status"], "Aprovado")
 
-    def test_requisitos_amb2026_sigot_materializes_contract_checklist(self):
-        meta = self.service.sync_table("Requisitos AMB2026 SIGOT")
-        rows = self.service.fetch_rows("Requisitos AMB2026 SIGOT")
+    def test_requisitos_amb2026_terminal_materializes_contract_checklist(self):
+        meta = self.service.sync_table("Requisitos AMB2026 Expedire")
+        rows = self.service.fetch_rows("Requisitos AMB2026 Expedire")
 
         self.assertEqual(meta["row_count"], 52)
         by_id = {row["RequisitoId"]: row for row in rows}

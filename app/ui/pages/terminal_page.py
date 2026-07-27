@@ -25,21 +25,20 @@ from app.ui.pages.terminal_record_dialog import TerminalRecordDialog
 from app.ui.pages.terminal_schedule_page import TerminalSchedulePage
 from app.ui.workers.appsheet_worker import AppSheetWorker
 
-QUICK_TABLES = (
-    "Agendamentos",
-    "Entrada de lotes",
-    "Entradas",
-    "Descarga",
-    "Coleta Saída",
-    "Imagens",
-    "Avarias",
-)
 MAX_RENDERED_ROWS = 500
 MAX_FILTER_VALUES = 250
 
+QUICK_TABLES = (
+    "Agendamentos",
+    "Transportes",
+    "Base de Lotes",
+    "Notas Fiscais Transporte",
+    "Eventos do Lote",
+)
+
 
 class TerminalPage(QWidget):
-    """Módulo TSGJML-Terminal — tabelas, referências e agenda."""
+    """Modulo Terminal Expedire: tabelas, referencias e agenda."""
 
     def __init__(self, controller):
         super().__init__()
@@ -64,7 +63,7 @@ class TerminalPage(QWidget):
         header = QHBoxLayout()
         title_block = QVBoxLayout()
         title_block.setSpacing(4)
-        title = QLabel("TSGJML Terminal")
+        title = QLabel("Expedire Terminal")
         title.setObjectName("TerminalTitle")
         title.setStyleSheet("font-size: 22px; font-weight: 700; color: #1a2332;")
         manifest = self.controller.manifest
@@ -89,7 +88,7 @@ class TerminalPage(QWidget):
 
         if not self.controller.is_configured():
             warning = QLabel(
-                "Banco SQLite local indisponivel. Verifique o arquivo de dados "
+                "Backend de dados indisponivel. Verifique a conexao configurada "
                 "e tente iniciar a aplicacao novamente."
             )
             warning.setWordWrap(True)
@@ -189,8 +188,8 @@ class TerminalPage(QWidget):
         toolbar.addWidget(self.limit_combo)
 
         self.refresh_button = QPushButton("Atualizar")
-        self.refresh_button.setToolTip("Recarrega do cache local (rápido)")
-        self.sync_button = QPushButton("Atualizar SQLite")
+        self.refresh_button.setToolTip("Recarrega do backend ativo")
+        self.sync_button = QPushButton("Atualizar Neon")
         self.sync_button.setObjectName("PrimaryButton")
         self.sync_button.setToolTip(
             "Recalcula/materializa a tabela usando somente a base SQLite local"
@@ -234,7 +233,7 @@ class TerminalPage(QWidget):
 
         self.hint_label = QLabel(
             "Fonte de dados: SQLite local. "
-            "Use Atualizar SQLite para recalcular tabelas derivadas. "
+            "Use Atualizar Neon para recalcular tabelas derivadas. "
             "Duplo clique abre o detalhe (campos + referências)."
         )
         self.hint_label.setWordWrap(True)
@@ -500,7 +499,7 @@ class TerminalPage(QWidget):
         if query_column and query_value:
             column_filters[query_column] = query_value
         relation = self._relation_filter
-        self._set_status("Lendo cache...", busy=True)
+        self._set_status("Consultando dados...", busy=True)
         self._set_buttons_enabled(False)
 
         def operation():
@@ -592,7 +591,7 @@ class TerminalPage(QWidget):
             self._show_table_filter_prompt()
         synced_at = meta.get("synced_at", "")
         count = meta.get("row_count", len(self._current_rows))
-        self._set_status(f"Sync OK · {count} · {synced_at}")
+        self._set_status(f"Atualizado · {count} · {synced_at}")
         self._set_buttons_enabled(True)
         self._update_cache_meta_label()
 
@@ -628,7 +627,7 @@ class TerminalPage(QWidget):
             )
             return
         self.table_meta.setText(
-            f"{self._current_table.domain_label} · cache {meta.get('row_count', 0)} "
+            f"{self._current_table.domain_label} · {self.controller.backend_name().upper()} {meta.get('row_count', 0)} "
             f"· sync {meta.get('synced_at', '')}"
         )
 
@@ -640,7 +639,7 @@ class TerminalPage(QWidget):
         if count == 0 and self._current_table and not self.controller.has_local_data(
             self._current_table.name
         ):
-            self._set_status("Sem cache — sincronize")
+            self._set_status("Sem dados carregados")
         else:
             self._set_status(f"{count} registro(s) (local)")
         self._set_buttons_enabled(True)
@@ -768,6 +767,10 @@ class TerminalPage(QWidget):
             parent=self,
         )
         dialog.open_related.connect(self._open_related_from_detail)
+        dialog.related_detail_requested.connect(self._open_related_detail)
+        dialog.delete_related_requested.connect(
+            lambda table_name, row: self._delete_related_record(table_name, row, dialog)
+        )
         dialog.edit_requested.connect(self._edit_record)
         dialog.exec()
 
@@ -782,6 +785,76 @@ class TerminalPage(QWidget):
                 "value": value,
             },
         )
+
+    def _open_related_detail(self, table_name: str, record: dict):
+        table = self.controller.get_table(table_name)
+        if table is None:
+            QMessageBox.warning(self, "Terminal", f"Tabela '{table_name}' não encontrada.")
+            return
+
+        def related_loader(reference, source_record):
+            return self.controller.find_related(reference, source_record)
+
+        dialog = TerminalDetailDialog(
+            table,
+            record,
+            related_loader=related_loader,
+            parent=self,
+        )
+        dialog.open_related.connect(self._open_related_from_detail)
+        dialog.related_detail_requested.connect(self._open_related_detail)
+        dialog.delete_related_requested.connect(
+            lambda child_table, child_row: self._delete_related_record(
+                child_table,
+                child_row,
+                dialog,
+            )
+        )
+        dialog.edit_requested.connect(lambda: self._edit_specific_record(table_name, record))
+        dialog.exec()
+
+    def _edit_specific_record(self, table_name: str, record: dict):
+        table = self.controller.get_table(table_name)
+        if table is None:
+            return
+        dialog = TerminalRecordDialog(
+            table,
+            record=record,
+            parent=self,
+            prepare_new_row=self.controller.prepare_new_row,
+            formula_engine=self.controller.formula_engine,
+            ref_options_loader=self.controller.ref_options,
+        )
+        if dialog.exec() != QDialog.Accepted:
+            return
+        self._run_mutation(
+            "Salvando...",
+            lambda: self.controller.edit_rows(table_name, [dialog.values()]),
+            "Registro atualizado com sucesso.",
+        )
+
+    def _delete_related_record(
+        self,
+        table_name: str,
+        record: dict,
+        dialog: TerminalDetailDialog | None = None,
+    ):
+        confirm = QMessageBox.question(
+            self,
+            "Excluir registro",
+            f"Excluir o registro selecionado de '{table_name}'?",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
+        if confirm != QMessageBox.Yes:
+            return
+        self._run_mutation(
+            "Excluindo...",
+            lambda: self.controller.delete_rows(table_name, [record]),
+            "Registro excluído com sucesso.",
+            on_success=dialog.refresh_data if dialog is not None else None,
+        )
+
     def _record_dialog(self, record=None) -> TerminalRecordDialog:
         return TerminalRecordDialog(
             self._current_table,
@@ -850,7 +923,7 @@ class TerminalPage(QWidget):
             QMessageBox.information(
                 self,
                 "Terminal",
-                "Selecione um registro antes de executar uma ação AppSheet.",
+                "Selecione um registro antes de executar uma acao do Expedire.",
             )
             return
         self._run_mutation(
@@ -863,22 +936,25 @@ class TerminalPage(QWidget):
             f"Ação '{action_name}' executada.",
         )
 
-    def _run_mutation(self, status_text: str, operation, success_message: str):
+    def _run_mutation(self, status_text: str, operation, success_message: str, on_success=None):
         if not self._start_worker_safe():
             return
         self._set_status(status_text, busy=True)
         self._set_buttons_enabled(False)
         self._worker = AppSheetWorker(operation, parent=self)
         self._worker.succeeded.connect(
-            lambda _result: self._after_mutation(success_message)
+            lambda _result: self._after_mutation(success_message, on_success=on_success)
         )
         self._worker.failed.connect(self._on_worker_failed)
         self._worker.finished_safe.connect(self._on_worker_finished)
         self._worker.start()
 
-    def _after_mutation(self, success_message: str):
+    def _after_mutation(self, success_message: str, on_success=None):
         QMessageBox.information(self, "Terminal", success_message)
-        self.refresh_current_table()
+        if callable(on_success):
+            on_success()
+        else:
+            self.refresh_current_table()
 
     def _on_worker_failed(self, message: str):
         self._set_status("Erro")

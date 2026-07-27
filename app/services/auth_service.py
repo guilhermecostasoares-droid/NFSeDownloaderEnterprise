@@ -67,7 +67,7 @@ class AuthService:
         return str(
             user.get("Usuario")
             or user.get("Usuário")
-            or user.get("UsuÃ¡rio")
+            or user.get("Usuário")
             or user.get("username")
             or user.get("usuario")
             or ""
@@ -77,7 +77,7 @@ class AuthService:
     def _username_aliases(cls, user: dict[str, Any]) -> set[str]:
         values = {
             cls._username_for(user),
-            str(user.get("Usuario") or user.get("Usuário") or user.get("UsuÃ¡rio") or "").strip(),
+            str(user.get("Usuario") or user.get("Usuário") or user.get("Usuário") or "").strip(),
             str(user.get("username") or user.get("usuario") or "").strip(),
             str(user.get("Email") or user.get("email") or "").strip(),
             str(user.get("CPF") or user.get("cpf") or "").strip(),
@@ -99,7 +99,7 @@ class AuthService:
         ).strip()
         role = str(
             user.get("Função")
-            or user.get("FunÃ§Ã£o")
+            or user.get("Função")
             or user.get("Funcao")
             or user.get("role")
             or user.get("funcao")

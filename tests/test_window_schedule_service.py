@@ -14,19 +14,20 @@ class WindowScheduleServiceTest(unittest.TestCase):
         slots = service.available_slots("Descarga", date(2026, 7, 18))
 
         self.assertEqual(len(slots), 11)
-        self.assertEqual(slots[0].label, "07:00 - Descarga")
-        self.assertEqual(slots[-1].label, "17:00 - Descarga")
+        self.assertEqual(slots[0].label, "07:00 - Descarga (Disponivel)")
+        self.assertEqual(slots[-1].label, "17:00 - Descarga (Disponivel)")
 
     def test_occupied_discharge_window_is_not_available(self):
         rows = [
             {
                 "TransporteId": "D1",
                 "TipoOperacao": "Descarga",
-                "DataAgendamento": "18/07/2026 08:00:00",
+                "JanelaId": "Descarga:2026-07-18:08:00",
+                "InicioPrevisto": "18/07/2026 08:00:00",
             }
         ]
         service = WindowScheduleService(
-            lambda table: rows if table == "Transportes" else [],
+            lambda table: rows if table == "Agendamentos" else [],
             now_provider=lambda: datetime(2026, 7, 17, 6, 0),
         )
 
@@ -56,18 +57,59 @@ class WindowScheduleServiceTest(unittest.TestCase):
             {
                 "TransporteId": "D1",
                 "TipoOperacao": "Descarga",
-                "DataAgendamento": "",
-                "DataPrevista": "",
+                "InicioPrevisto": "",
+                "DataAgendada": "",
             }
         ]
         service = WindowScheduleService(
-            lambda table: rows if table == "Transportes" else [],
+            lambda table: rows if table == "Agendamentos" else [],
             now_provider=lambda: datetime(2026, 7, 17, 6, 0),
         )
 
         hours = [slot.hour for slot in service.available_slots("Descarga", date(2026, 7, 18))]
 
         self.assertIn(8, hours)
+
+    def test_blocked_window_is_not_available(self):
+        rows = [
+            {
+                "JanelaId": "Descarga:2026-07-18:09:00",
+                "TipoOperacao": "Descarga",
+                "DataHora": "18/07/2026 09:00:00",
+                "Status": "Bloqueada",
+                "Bloqueada": "Sim",
+                "MotivoBloqueio": "Manutencao",
+            }
+        ]
+        service = WindowScheduleService(
+            lambda table: rows if table == "Janelas" else [],
+            now_provider=lambda: datetime(2026, 7, 17, 6, 0),
+        )
+
+        hours = [slot.hour for slot in service.available_slots("Descarga", date(2026, 7, 18))]
+        all_slots = service.window_slots("Descarga", date(2026, 7, 18))
+
+        self.assertNotIn(9, hours)
+        self.assertEqual(all_slots[0].status, "Bloqueada")
+
+    def test_expired_window_is_lost(self):
+        rows = [
+            {
+                "JanelaId": "Descarga:2026-07-18:09:00",
+                "TipoOperacao": "Descarga",
+                "DataHora": "18/07/2026 09:00:00",
+                "Status": "Disponivel",
+                "Bloqueada": "Nao",
+            }
+        ]
+        service = WindowScheduleService(
+            lambda table: rows if table == "Janelas" else [],
+            now_provider=lambda: datetime(2026, 7, 18, 10, 0),
+        )
+
+        slots = service.window_slots("Descarga", date(2026, 7, 18))
+
+        self.assertEqual(slots[0].status, "Perdida")
 
 
 if __name__ == "__main__":

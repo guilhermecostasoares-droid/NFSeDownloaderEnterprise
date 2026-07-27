@@ -25,16 +25,26 @@ class ColumnTypesTests(unittest.TestCase):
         self.assertEqual(color.resolved_type().appsheet_type, AppSheetType.COLOR)
         self.assertIn("Red", color.resolved_type().enum_values)
 
-    def test_agendamentos_yesno_enum_datetime(self):
+    def test_agendamentos_operation_enum_datetime(self):
         table = self.manifest.get_table("Agendamentos")
         self.assertIsNotNone(table)
-        modelo = table.column("Modelo")
-        self.assertEqual(modelo.resolved_type().appsheet_type, AppSheetType.ENUM)
-        self.assertIn("Embarque", modelo.resolved_type().enum_values)
-        data_hora = table.column("Data/Hora")
-        self.assertEqual(data_hora.resolved_type().appsheet_type, AppSheetType.DATETIME)
-        campo4 = table.column("CampoLivre4")
-        self.assertEqual(campo4.resolved_type().appsheet_type, AppSheetType.YES_NO)
+        operation = table.column("TipoOperacao")
+        self.assertEqual(operation.resolved_type().appsheet_type, AppSheetType.ENUM)
+        self.assertIn("Carregamento", operation.resolved_type().enum_values)
+        scheduled = table.column("DataAgendada")
+        self.assertEqual(scheduled.resolved_type().appsheet_type, AppSheetType.DATETIME)
+
+    def test_transport_label_color_resolves_as_color(self):
+        transport = self.manifest.get_table("Transportes")
+        event = self.manifest.get_table("Eventos do Lote")
+        self.assertEqual(
+            transport.column("Cor Etiqueta Marcação").resolved_type().appsheet_type,
+            AppSheetType.COLOR,
+        )
+        self.assertEqual(
+            event.column("Cor Etiqueta Marcação").resolved_type().appsheet_type,
+            AppSheetType.COLOR,
+        )
 
     def test_motoristas_ativo_enum(self):
         table = self.manifest.get_table("Motoristas")

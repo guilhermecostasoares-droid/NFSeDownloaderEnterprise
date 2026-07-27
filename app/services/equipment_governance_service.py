@@ -6,8 +6,6 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from app.repositories.appsheet_cache_repository import AppSheetCacheRepository
-
 FORKLIFT_CHECKLIST_ITEMS = (
     "O operador esta habilitado a operar o equipamento?",
     "O operador possui identificacao da funcao no cracha?",
@@ -40,6 +38,17 @@ FORKLIFT_CHECKLIST_ITEMS = (
 
 FORKLIFT_CHECKLIST_RESPONSE_COLUMNS = tuple(
     f"Item{index:02d}" for index in range(1, len(FORKLIFT_CHECKLIST_ITEMS) + 1)
+)
+
+# Itens que, se = N, interditam o equipamento e abrem OS (modelo AMB REQ-35).
+FORKLIFT_CRITICAL_ITEMS: tuple[int, ...] = (1, 5, 10, 14, 17, 19, 20, 27)
+
+APPROVED_HOMOLOGATION_STATES = frozenset(
+    {
+        "aprovado",
+        "aprovado com restricao",
+        "aprovado com restrição",
+    }
 )
 
 
@@ -133,16 +142,6 @@ EQUIPMENT_TABLE_HEADERS = {
         "Responsavel",
         "UltimaConferencia",
         "Status",
-    ],
-    "Operadores": [
-        "OperadorId",
-        "Nome",
-        "CPF",
-        "CNH",
-        "Certificacao",
-        "ValidadeCertificacao",
-        "Status",
-        "Observacoes",
     ],
     "Documentos": [
         "DocumentoId",
@@ -249,10 +248,18 @@ class EquipmentGovernanceService:
         config: dict[str, Any],
         audit_service: Any | None = None,
         database: Any | None = None,
+        cache: Any | None = None,
     ):
         self.config = config
         self.audit_service = audit_service
-        self.cache = AppSheetCacheRepository(database) if database is not None else None
+        if cache is not None:
+            self.cache = cache
+        elif database is not None:
+            from app.repositories.appsheet_cache_repository import AppSheetCacheRepository
+
+            self.cache = AppSheetCacheRepository(database)
+        else:
+            self.cache = None
 
     def is_configured(self) -> bool:
         return self.cache is not None
@@ -309,6 +316,9 @@ class EquipmentGovernanceService:
             normalized["EquipamentoId"] = self._new_equipment_id(normalized.get("Tipo"))
         if not normalized.get("DataCadastro"):
             normalized["DataCadastro"] = date.today().isoformat()
+        # Novo ativo so opera apos homologacao GA AM (REQ-11/12).
+        if str(normalized.get("Status") or "").strip().casefold() == "ativo":
+            normalized["Status"] = "Inativo"
         self._validate(normalized)
         existing = self._find_by_code(normalized["Codigo"])
         if existing:
@@ -333,6 +343,7 @@ class EquipmentGovernanceService:
         if not normalized.get("DataCadastro"):
             normalized["DataCadastro"] = current.registration_date
         self._validate(normalized)
+        self._assert_can_operate(normalized)
         duplicate = self._find_by_code(normalized["Codigo"])
         if duplicate and duplicate.equipment_id != equipment_id:
             raise ValueError("Ja existe outro equipamento com este codigo.")
@@ -387,6 +398,14 @@ class EquipmentGovernanceService:
             "Movimentacoes",
         }:
             raise ValueError("Tabela não vinculada ao cadastro do equipamento.")
+        finder = getattr(self.cache, "find_rows_by_values", None)
+        if callable(finder):
+            rows = finder(table_name, ("EquipamentoId",), [equipment_id], limit=500, match="exact") or []
+            return [
+                r
+                for r in rows
+                if str(r.get("EquipamentoId") or "").strip() == str(equipment_id).strip()
+            ]
         return [
             row
             for row in self.find_rows(table_name)
@@ -407,6 +426,10 @@ class EquipmentGovernanceService:
         key_column = headers[0]
         if not row.get(key_column):
             row[key_column] = f"{table_name[:3].upper()}-{secrets.token_hex(4).upper()}"
+        if table_name == "Checklists Empilhadeiras":
+            row = self._enforce_forklift_checklist_gates(row)
+        if table_name == "Homologacoes":
+            self._sync_equipment_status_from_homologation(row)
         self.add_rows(table_name, [row])
         self._audit("create", table_name, row[key_column], after=row)
         return row
@@ -427,9 +450,150 @@ class EquipmentGovernanceService:
             ),
             None,
         )
+        if table_name == "Checklists Empilhadeiras":
+            row = self._enforce_forklift_checklist_gates(row)
+        if table_name == "Homologacoes":
+            self._sync_equipment_status_from_homologation(row)
         self.edit_rows(table_name, [row])
         self._audit("update", table_name, row[key_column], before=before, after=row)
         return row
+
+    def latest_homologation(self, equipment_id: str) -> dict[str, Any] | None:
+        rows = self.find_related_rows("Homologacoes", equipment_id)
+        if not rows:
+            return None
+        return rows[-1]
+
+    def is_homologation_approved(self, equipment_id: str) -> bool:
+        latest = self.latest_homologation(equipment_id)
+        if latest is None:
+            return False
+        state = str(latest.get("EstadoDecisao") or "").strip().casefold()
+        return state in APPROVED_HOMOLOGATION_STATES
+
+    def _assert_can_operate(self, values: dict[str, str]) -> None:
+        status = str(values.get("Status") or "").strip().casefold()
+        if status not in {"ativo"}:
+            return
+        equipment_id = str(values.get("EquipamentoId") or "").strip()
+        if not equipment_id:
+            return
+        if not self.is_homologation_approved(equipment_id):
+            raise ValueError(
+                "Equipamento bloqueado: nenhum dossie de homologacao com EstadoDecisao "
+                "Aprovado/Aprovado com restricao. Cadastre a homologacao GA AM antes de ativar."
+            )
+
+    def _enforce_forklift_checklist_gates(self, row: dict[str, Any]) -> dict[str, Any]:
+        updated = dict(row)
+        failed: list[str] = []
+        unanswered_critical: list[str] = []
+        for index in FORKLIFT_CRITICAL_ITEMS:
+            column = f"Item{index:02d}"
+            answer = str(updated.get(column) or "").strip().casefold()
+            if not answer:
+                unanswered_critical.append(f"Item{index:02d}")
+                continue
+            if answer in {"n", "nao", "não", "reprovado"}:
+                label = FORKLIFT_CHECKLIST_ITEMS[index - 1]
+                failed.append(f"{index}. {label}")
+
+        resultado = str(updated.get("ResultadoGeral") or "").strip().casefold()
+        approving = resultado in {"aprovado", "ok"}
+
+        if failed:
+            updated["ResultadoGeral"] = "Interditado"
+            equipment_id = str(updated.get("EquipamentoId") or "").strip()
+            if equipment_id:
+                self._interdict_equipment_and_open_os(
+                    equipment_id,
+                    failed_items=failed,
+                    checklist_id=str(updated.get("ChecklistId") or ""),
+                    operator=str(updated.get("Operador") or updated.get("Responsavel") or ""),
+                )
+            if approving:
+                raise ValueError(
+                    "Startup de empilhadeira bloqueado: itens criticos reprovados. "
+                    "OS de manutencao aberta e equipamento Interditado. "
+                    + "; ".join(failed[:5])
+                )
+            return updated
+
+        unanswered = [
+            f"Item{index:02d}"
+            for index in range(1, len(FORKLIFT_CHECKLIST_ITEMS) + 1)
+            if not str(updated.get(f"Item{index:02d}") or "").strip()
+        ]
+        if approving and (unanswered or unanswered_critical):
+            raise ValueError(
+                "Startup de empilhadeira bloqueado: preencha todos os itens criticos "
+                "antes de aprovar. "
+                f"Pendentes: {', '.join((unanswered_critical or unanswered)[:8])}."
+            )
+        if not updated.get("ResultadoGeral"):
+            updated["ResultadoGeral"] = "Aprovado" if not unanswered else "Parcial"
+        return updated
+
+    def _interdict_equipment_and_open_os(
+        self,
+        equipment_id: str,
+        *,
+        failed_items: list[str],
+        checklist_id: str,
+        operator: str,
+    ) -> None:
+        equipment = self.get_equipment(equipment_id)
+        if equipment is not None and equipment.status.casefold() != "interditado":
+            updated = equipment.to_row()
+            updated["Status"] = "Interditado"
+            self.edit_rows("Equipamentos", [updated])
+
+        description = (
+            "OS automatica por reprovacao no checklist de startup. "
+            f"Checklist={checklist_id or '-'}. "
+            + "; ".join(failed_items[:6])
+        )
+        os_row = {
+            "ManutencaoId": f"OS-{secrets.token_hex(4).upper()}",
+            "EquipamentoId": equipment_id,
+            "TipoManutencao": "Corretiva",
+            "DataAbertura": date.today().isoformat(),
+            "DataConclusao": "",
+            "Horimetro": "",
+            "Fornecedor": "",
+            "Responsavel": operator,
+            "Status": "Aberta",
+            "Custo": "",
+            "DescricaoServico": description[:500],
+            "ProximaAcao": "Inspecionar itens criticos reprovados no startup",
+        }
+        self.add_rows("Manutencoes", [os_row])
+        self._audit("create", "Manutencoes", os_row["ManutencaoId"], after=os_row)
+
+    def _sync_equipment_status_from_homologation(self, row: dict[str, Any]) -> None:
+        equipment_id = str(row.get("EquipamentoId") or "").strip()
+        if not equipment_id:
+            return
+        equipment = self.get_equipment(equipment_id)
+        if equipment is None:
+            return
+        state = str(row.get("EstadoDecisao") or "").strip().casefold()
+        updated = equipment.to_row()
+        if state in APPROVED_HOMOLOGATION_STATES:
+            if equipment.status.casefold() == "interditado":
+                # Nao reativa automaticamente; apenas permite ativacao manual posterior.
+                return
+            return
+        if state in {"reprovado", "submetido"} and equipment.status.casefold() == "ativo":
+            updated["Status"] = "Interditado"
+            self.edit_rows("Equipamentos", [updated])
+            self._audit(
+                "update",
+                "Equipamentos",
+                equipment_id,
+                before=equipment.to_row(),
+                after=updated,
+            )
 
     def delete_related_row(self, table_name: str, values: dict[str, Any]) -> None:
         headers = EQUIPMENT_TABLE_HEADERS.get(table_name)
@@ -463,21 +627,21 @@ class EquipmentGovernanceService:
     def add_rows(self, table_name: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         self._validate_table_name(table_name)
         if self.cache is None:
-            raise RuntimeError("Banco SQLite nao configurado para governanca de equipamentos.")
+            raise RuntimeError("Banco nao configurado para governanca de equipamentos.")
         self.cache.upsert_rows(table_name, rows)
         return rows
 
     def edit_rows(self, table_name: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         self._validate_table_name(table_name)
         if self.cache is None:
-            raise RuntimeError("Banco SQLite nao configurado para governanca de equipamentos.")
+            raise RuntimeError("Banco nao configurado para governanca de equipamentos.")
         self.cache.upsert_rows(table_name, rows)
         return rows
 
     def delete_rows(self, table_name: str, keys: list[dict[str, Any]]) -> list[dict[str, Any]]:
         self._validate_table_name(table_name)
         if self.cache is None:
-            raise RuntimeError("Banco SQLite nao configurado para governanca de equipamentos.")
+            raise RuntimeError("Banco nao configurado para governanca de equipamentos.")
         self.cache.delete_rows(table_name, keys)
         return keys
 

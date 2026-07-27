@@ -19,6 +19,7 @@ from PySide6.QtCore import QDate, QDateTime, Qt, QTime
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
+    QCompleter,
     QDateEdit,
     QDateTimeEdit,
     QDoubleSpinBox,
@@ -30,6 +31,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QTimeEdit,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -195,13 +197,17 @@ def build_column_widget(
 
 def read_column_widget(widget: QWidget, column: TableColumn) -> str:
     info = column.resolved_type()
-    if isinstance(widget, QListWidget):
+    list_widget = _list_widget_from(widget)
+    if list_widget is not None:
         values = []
-        for index in range(widget.count()):
-            item = widget.item(index)
-            if item.isSelected():
-                values.append(str(item.data(Qt.UserRole) or item.text()).strip())
-        return ", ".join(value for value in values if value)
+        for index in range(list_widget.count()):
+            item = list_widget.item(index)
+            if item is None or not item.isSelected():
+                continue
+            values.append(str(item.data(Qt.UserRole) or item.text()).strip())
+        values = [value for value in values if value]
+        values.sort(key=str.casefold)
+        return ", ".join(values)
     if isinstance(widget, QCheckBox):
         return serialize_widget_value(widget.isChecked(), info)
     if isinstance(widget, QComboBox):
@@ -253,10 +259,13 @@ def read_column_widget(widget: QWidget, column: TableColumn) -> str:
 
 
 def set_column_widget_value(widget: QWidget, value: Any, column: TableColumn) -> None:
-    if isinstance(widget, QListWidget):
+    list_widget = _list_widget_from(widget)
+    if list_widget is not None:
         selected = set(_split_enum_list(value))
-        for index in range(widget.count()):
-            item = widget.item(index)
+        for index in range(list_widget.count()):
+            item = list_widget.item(index)
+            if item is None:
+                continue
             item.setSelected(str(item.data(Qt.UserRole) or "") in selected)
         return
     if isinstance(widget, QCheckBox):
@@ -317,6 +326,7 @@ def _build_ref_combo(
     combo = QComboBox()
     combo.setEditable(True)
     combo.setInsertPolicy(QComboBox.NoInsert)
+    combo.setDuplicatesEnabled(False)
     combo.addItem("(vazio)", "")
     options: list[dict] = []
     if callable(ref_options_loader):
@@ -324,6 +334,9 @@ def _build_ref_combo(
             options = list(ref_options_loader(target_table, target_column) or [])
         except Exception:
             options = []
+    options.sort(
+        key=lambda item: str(item.get("label") or item.get("key") or "").casefold()
+    )
     current = str(value or "").strip()
     seen = {""}
     for option in options:
@@ -337,6 +350,7 @@ def _build_ref_combo(
         combo.addItem(current, current)
     index = combo.findData(current)
     combo.setCurrentIndex(index if index >= 0 else 0)
+    _enable_contains_completer(combo)
     return combo
 
 
@@ -353,7 +367,7 @@ def _build_file_picker(value: Any, *, image_only: bool) -> QWidget:
 
     def choose_file():
         filters = (
-            "Imagens (*.jpg *.jpeg *.png *.webp *.bmp);;Todos os arquivos (*.*)"
+            "Arquivos de imagem (*.jpg *.jpeg *.png *.webp *.bmp);;Todos os arquivos (*.*)"
             if image_only
             else "Arquivos (*.pdf *.xml *.jpg *.jpeg *.png *.xlsx *.docx);;Todos os arquivos (*.*)"
         )
@@ -378,16 +392,31 @@ def _build_ref_list(
     target_table: str,
     target_column: str,
     ref_options_loader: RefOptionsLoader | None,
-) -> QListWidget:
-    widget = QListWidget()
-    widget.setSelectionMode(QListWidget.MultiSelection)
-    widget.setMinimumHeight(110)
+) -> QWidget:
+    host = QWidget()
+    layout = QVBoxLayout(host)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(4)
+
+    search = QLineEdit()
+    search.setPlaceholderText("Digite para filtrar a lista...")
+    search.setClearButtonEnabled(True)
+    layout.addWidget(search)
+
+    list_widget = QListWidget()
+    list_widget.setSelectionMode(QListWidget.MultiSelection)
+    list_widget.setMinimumHeight(110)
+    layout.addWidget(list_widget, 1)
+
     options: list[dict] = []
     if callable(ref_options_loader):
         try:
             options = list(ref_options_loader(target_table, target_column) or [])
         except Exception:
             options = []
+    options.sort(
+        key=lambda item: str(item.get("label") or item.get("key") or "").casefold()
+    )
     selected = set(_split_enum_list(value))
     seen = set()
     for option in options:
@@ -398,13 +427,48 @@ def _build_ref_list(
         item = QListWidgetItem(str(option.get("label") or key))
         item.setData(Qt.UserRole, key)
         item.setSelected(key in selected)
-        widget.addItem(item)
-    for key in selected - seen:
+        list_widget.addItem(item)
+    for key in sorted(selected - seen, key=str.casefold):
         item = QListWidgetItem(key)
         item.setData(Qt.UserRole, key)
         item.setSelected(True)
-        widget.addItem(item)
-    return widget
+        list_widget.addItem(item)
+
+    def apply_filter(text: str):
+        needle = str(text or "").strip().casefold()
+        for index in range(list_widget.count()):
+            item = list_widget.item(index)
+            if item is None:
+                continue
+            label = item.text().casefold()
+            key = str(item.data(Qt.UserRole) or "").casefold()
+            visible = not needle or needle in label or needle in key
+            item.setHidden(not visible)
+
+    search.textChanged.connect(apply_filter)
+    host._list_widget = list_widget
+    host._search_field = search
+    return host
+
+
+def _list_widget_from(widget: QWidget | None) -> QListWidget | None:
+    if isinstance(widget, QListWidget):
+        return widget
+    nested = getattr(widget, "_list_widget", None)
+    return nested if isinstance(nested, QListWidget) else None
+
+
+def _enable_contains_completer(combo: QComboBox) -> None:
+    labels = [
+        combo.itemText(index)
+        for index in range(combo.count())
+        if combo.itemText(index) and combo.itemText(index) != "(vazio)"
+    ]
+    completer = QCompleter(labels, combo)
+    completer.setCaseSensitivity(Qt.CaseInsensitive)
+    completer.setFilterMode(Qt.MatchContains)
+    completer.setCompletionMode(QCompleter.PopupCompletion)
+    combo.setCompleter(completer)
 
 
 def _split_enum_list(value: Any) -> list[str]:

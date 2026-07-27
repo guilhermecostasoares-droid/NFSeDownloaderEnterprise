@@ -1,12 +1,13 @@
-"""Colunas virtuais / App formulas do AppSheet compiladas em Python.
+"""Colunas virtuais e formulas do Terminal compiladas em Python.
 
-Fonte: AppDef TSGJML-Terminal → Data → Programações (inspecionado 2026-07-10).
+Fonte: regras operacionais do Terminal Expedire.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, datetime
-from typing import Any, Callable
+from typing import Any
 
 from app.services.appsheet.schedule_service import parse_appsheet_datetime
 
@@ -97,6 +98,25 @@ def compute_color(
     return existing or "Yellow"
 
 
+def compute_execution_status_and_color(
+    *,
+    requested: float,
+    separated: float,
+    shipped: float,
+) -> tuple[str, str]:
+    if requested <= 0:
+        return "Sem quantidade solicitada", "Gray"
+    if shipped >= requested:
+        return "Expedido", "Green"
+    if shipped > 0:
+        return "Expedição parcial", "Blue"
+    if separated >= requested:
+        return "Separado aguardando expedição", "Yellow"
+    if separated > 0:
+        return "Separação parcial", "Orange"
+    return "Pendente de separação", "Red"
+
+
 def _match_programacao_key(row: dict[str, Any], programacao_key: str) -> bool:
     key = str(programacao_key or "").strip().lower()
     if not key:
@@ -151,13 +171,25 @@ def enrich_programacao_row(
             agendamentos = []
 
     if prioridades:
-        enriched["Quantidade Total"] = _sum_related(prioridades, "Quantidade Solicitada")
-        enriched["Total Separado"] = _sum_related(prioridades, "Quantidade Separada")
-        enriched["Color"] = compute_color(
-            enriched,
-            prioridades=prioridades,
-            agendamentos=agendamentos,
+        requested = _sum_related(prioridades, "Quantidade Solicitada")
+        separated = _sum_related(prioridades, "Quantidade Separada")
+        enriched["Quantidade Total"] = requested
+        enriched["Total Separado"] = separated
+        total_expedido = _sum_related(prioridades, "Quantidade Expedida")
+        shipped = total_expedido or _sum_related(
+            prioridades,
+            "Quantidade Atendida",
         )
+        enriched["Total Expedido"] = shipped
+        status, color = compute_execution_status_and_color(
+            requested=requested,
+            separated=separated,
+            shipped=shipped,
+        )
+        enriched["Status Execução"] = status
+        enriched["Cor Execução"] = color
+        enriched["Situação"] = status
+        enriched["Color"] = color
     elif not enriched.get("Color"):
         enriched["Color"] = compute_color(
             enriched,
@@ -286,7 +318,7 @@ def compute_descarga_status_transporte(row: dict[str, Any]) -> str:
         return "Descarga finalizada"
     if row.get("Início Carregamento") not in (None, ""):
         return "Descarregando"
-    # AND(COUNT(Related Lotes)=SUM(Related Entradas[Volumes]), Hora Chegada) → Coleta finalizada
+    # Regra operacional de fechamento quando volumes e horario de chegada estao completos.
     # Sem related em memória, usa valor existente ou próximo passo da IFS
     if row.get("Hora Chegada") not in (None, ""):
         existing = str(row.get("Status do transporte") or "").strip()
@@ -335,7 +367,7 @@ def enrich_descarga_row(
     *,
     row_provider: RowProvider | None = None,
 ) -> dict[str, Any]:
-    """Aplica App formulas virtuais da tabela Descarga (AppDef TSGJML-Terminal)."""
+    """Aplica formulas virtuais da operacao de descarga."""
     enriched = dict(row)
     motorista = _lookup_motorista(enriched.get("Motorista"), row_provider=row_provider)
 

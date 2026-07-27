@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -77,34 +77,64 @@ class MainMenuPage(QWidget):
 
     MODULES = (
         (
-            "NF",
-            "Gestao de nota fiscal de servico",
-            "Emissao, download, XML, pendencias, pagamentos e acompanhamento operacional de NFS-e.",
-            "module_nfse",
+            "SGQ",
+            "Sistema de Gestao da Qualidade",
+            "ISO, evidencias, NCs, requisitos AMB2026 e homologacao operacional.",
+            "module_sgq",
         ),
         (
-            "ES",
-            "Gestao de estoque",
-            "Estoque atual, historia do lote, coleta de saida enxuta e rastreabilidade.",
-            "module_estoque",
-        ),
-        (
-            "AG",
-            "Gestao de agendamento",
-            "Agenda, programacoes, transportes SIGOT, carregamentos, descargas e fila.",
-            "module_agendamento",
+            "FT",
+            "Implantacao de novo armazem (Footprint)",
+            "Cronograma, milestones, status reports e go-live de footprint.",
+            "module_footprint",
         ),
         (
             "EQ",
-            "Gestao do terminal",
-            "Empilhadeiras, operadores, inspecoes, manutencoes e movimentacoes internas.",
+            "Governanca de Equipamentos",
+            "Cadastro, homologacao GA AM, manutencoes, pecas e checklists de startup.",
             "module_equipamentos",
         ),
         (
-            "TR",
-            "Gestao de transporte",
-            "Cavalos, carretas, motoristas, transportadores e documentos de frota.",
-            "module_transportes",
+            "SST",
+            "Saude e Seguranca",
+            "DDS, EPI, ocorrencias, inspecao de patio, treinamentos e operadores.",
+            "module_sst",
+        ),
+        (
+            "EST",
+            "Qualidade de Estocagem",
+            "Gestão de Estoque, FIFO, P/C/E, inventario rotativo e historia do lote.",
+            "module_estoque",
+        ),
+        (
+            "CHK",
+            "Checklists Operacionais",
+            "Entrada, saida, veiculo/EPI e checklist normalizado (modelo TSG).",
+            "module_checklists",
+        ),
+        (
+            "TRN",
+            "Gestao de Materiais em Transito",
+            "Painel previsto x recebido, transportes ativos e notas fiscais.",
+            "module_transito",
+        ),
+        (
+            "MET",
+            "Metodologias e Interacao Operacional",
+            "Agenda, SAP Fiori, janelas, frota e cadastros operacionais.",
+            "module_metodologias",
+        ),
+        (
+            "KPI",
+            "Gestao Operacional e Indicadores",
+            "KPIs, metas, bom-dia operacional, avaliacao mensal e RO.",
+            "module_indicadores",
+        ),
+        (
+            "NF",
+            "NFS-e e Inputs",
+            "Gestao fiscal de servico e modelos de input para Neon.",
+            "module_suporte",
         ),
     )
 
@@ -129,6 +159,17 @@ class MainMenuPage(QWidget):
         layout.addWidget(title)
         layout.addWidget(subtitle)
 
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(0, 0, 12, 0)
+        content_layout.setSpacing(0)
+
         grid = QGridLayout()
         grid.setSpacing(18)
         for index, (icon, title_text, description, route) in enumerate(self.MODULES):
@@ -140,8 +181,11 @@ class MainMenuPage(QWidget):
             )
             card.activated.connect(self.routeRequested.emit)
             grid.addWidget(card, index // 2, index % 2)
-        layout.addLayout(grid)
-        layout.addStretch()
+        content_layout.addLayout(grid)
+        content_layout.addStretch()
+
+        scroll.setWidget(content)
+        layout.addWidget(scroll, 1)
 
 
 class ModuleMenuPage(QWidget):
@@ -149,25 +193,31 @@ class ModuleMenuPage(QWidget):
 
     PRIMARY_ROUTES = {
         "dashboard",
+        "estoque_dashboard",
+        "transportes_dashboard",
         "management",
         "issuer",
         "equipment",
+        "inputs",
     }
     PRIMARY_VIEW_IDS = {
         "home",
         "programacoes",
         "transportes_unificados",
-        "fila_operacional",
         "checklist_normalizado",
         "estoque_atual",
-        "coleta_saida_enxuta",
         "eventos_lote",
-        "transportes_sigot",
+        "transportes_terminal",
+        "materiais_em_transito",
         "motoristas",
         "veiculos_unificados",
         "transportadores",
         "equipamentos_manutencoes",
         "equipamentos_checklists_empilhadeiras",
+        "sgq_certificacoes",
+        "sst_dds",
+        "inventario_rotativo",
+        "kpis_operacionais",
     }
 
     def __init__(self, *, title: str, subtitle: str, options: tuple[dict, ...]):
@@ -258,10 +308,15 @@ class ModuleMenuPage(QWidget):
         route = str(option.get("route") or "")
         if route in self.PRIMARY_ROUTES:
             return True
+        if route.endswith("_dashboard"):
+            return True
         view_id = str((option.get("route_args") or {}).get("view_id") or "")
         return view_id in self.PRIMARY_VIEW_IDS
 
     def _topic_for_option(self, option: dict) -> str:
+        route = str(option.get("route") or "")
+        if route.endswith("_dashboard") or "dashboard" in str(option.get("title") or "").casefold():
+            return "Paineis analiticos"
         module = self.title.casefold()
         title = str(option.get("title") or "").casefold()
         view_id = str((option.get("route_args") or {}).get("view_id") or "").casefold()
@@ -274,8 +329,8 @@ class ModuleMenuPage(QWidget):
                 return "Consultas e relatorios"
             return "Cadastros e parametros"
 
-        if "estoque" in module:
-            if any(token in text for token in ("estoque", "coleta", "historia", "transportes sigot")):
+        if "estoque" in module or "estocagem" in module:
+            if any(token in text for token in ("estoque", "coleta", "historia", "transportes")):
                 return "Operacao de lotes"
             if any(token in text for token in ("moviment", "invent", "prioridades")):
                 return "Controle e inventario"
@@ -288,7 +343,7 @@ class ModuleMenuPage(QWidget):
                 return "Janelas"
             if "checklist" in text:
                 return "Checklists operacionais"
-            return "Governanca SIGOT"
+            return "Governanca operacional"
 
         if "terminal" in module:
             if any(token in text for token in ("cadastro de equipamentos", "operadores", "usuarios")):
@@ -297,7 +352,7 @@ class ModuleMenuPage(QWidget):
                 return "Rotina operacional"
             return "Governanca de equipamentos"
 
-        if "transporte" in module:
+        if "transporte" in module or "transito" in module:
             if any(token in text for token in ("motoristas", "veiculos", "transportadores")):
                 return "Frota e condutores"
             return "Documentos e cadastros"

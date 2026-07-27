@@ -1,4 +1,4 @@
-from PySide6.QtWidgets import (
+﻿from PySide6.QtWidgets import (
     QHBoxLayout,
     QMainWindow,
     QVBoxLayout,
@@ -65,9 +65,12 @@ class MainWindow(QMainWindow):
         self.pages = {}
         self._page_factories = {
             "dashboard": self._create_dashboard_page,
+            "estoque_dashboard": self._create_estoque_dashboard_page,
+            "transportes_dashboard": self._create_transportes_dashboard_page,
             "issuer": self._create_issuer_page,
             "management": self._create_management_page,
             "equipment": self._create_equipment_page,
+            "inputs": self._create_inputs_page,
             "cadastros": self._create_cadastros_page,
             "history": self._create_history_page,
             "reports": self._create_reports_page,
@@ -87,358 +90,32 @@ class MainWindow(QMainWindow):
             page.filter_requested.connect(self._open_management_with_filter)
         for page_name in (
             "main_menu",
-            "module_nfse",
-            "module_estoque",
-            "module_agendamento",
+            "module_sgq",
+            "module_footprint",
             "module_equipamentos",
-            "module_transportes",
+            "module_sst",
+            "module_estoque",
+            "module_checklists",
+            "module_transito",
+            "module_metodologias",
+            "module_indicadores",
+            "module_suporte",
         ):
             if name == page_name and hasattr(page, "routeRequested"):
                 page.routeRequested.connect(self._on_menu_route)
 
     def _build_module_pages(self):
         from app.ui.pages.main_menu_page import ModuleMenuPage
+        from app.ui.windows.amb_module_menus import amb_module_pages
 
-        return {
-            "module_nfse": ModuleMenuPage(
-                title="Gestão de nota fiscal de serviço",
-                subtitle="Execute emissão, gestão, histórico e relatórios de NFS-e.",
-                options=(
-                    {
-                        "icon": "DASH",
-                        "title": "Painel de NFS-e",
-                        "description": "Indicadores, pendências e visão executiva das notas.",
-                        "route": "dashboard",
-                    },
-                    {
-                        "icon": "NF",
-                        "title": "Gestão de NFS-e",
-                        "description": "Acompanhe notas, downloads, status e filtros operacionais.",
-                        "route": "management",
-                    },
-                    {
-                        "icon": "EMIT",
-                        "title": "Emissão de NFS-e",
-                        "description": "Emita notas a partir dos dados e modelos configurados.",
-                        "route": "issuer",
-                    },
-                    {
-                        "icon": "HIST",
-                        "title": "Histórico",
-                        "description": "Consulte execuções, downloads e eventos anteriores.",
-                        "route": "history",
-                    },
-                    {
-                        "icon": "REL",
-                        "title": "Relatórios",
-                        "description": "Gere análises e conferências de NFS-e.",
-                        "route": "reports",
-                    },
-                    {
-                        "icon": "CAD",
-                        "title": "Cadastros fiscais",
-                        "description": "Mantenha tomadores, clientes e parâmetros fiscais.",
-                        "route": "cadastros",
-                    },
-                ),
-            ),
-            "module_estoque": ModuleMenuPage(
-                title="Gestão de estoque",
-                subtitle="Trabalhe com uma história única do lote, do recebimento à saída.",
-                options=(
-                    {
-                        "icon": "EST",
-                        "title": "Estoque atual",
-                        "description": "Saldo enxuto por lote, NF, cliente, localização e transporte.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "estoque_atual"},
-                    },
-                    {
-                        "icon": "OUT",
-                        "title": "Coleta de saída",
-                        "description": "Coleta enxuta para reduzir travamentos na operação.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "coleta_saida_enxuta"},
-                    },
-                    {
-                        "icon": "EVT",
-                        "title": "História do lote",
-                        "description": "Linha do tempo integrada de entrada, estoque, avaria e saída.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "eventos_lote"},
-                    },
-                    {
-                        "icon": "TR",
-                        "title": "Transportes SIGOT",
-                        "description": "Resumo por transporte com lotes, NFs e saídas conectados.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "transportes_sigot"},
-                    },
-                    {
-                        "icon": "MOV",
-                        "title": "Movimentações internas",
-                        "description": "Transferências internas e movimentação operacional de materiais.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "movimentacoes_internas"},
-                    },
-                    {
-                        "icon": "INV",
-                        "title": "Inventários",
-                        "description": "Inventários rotativos, controle e conferência de quadras.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "inventarios_rotativos"},
-                    },
-                    {
-                        "icon": "PRI",
-                        "title": "Prioridades de materiais",
-                        "description": "Demanda, saldo, prioridade e atendimento de materiais.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "prioridades_materiais"},
-                    },
-                    {
-                        "icon": "DEV",
-                        "title": "Devolucoes",
-                        "description": "Workflow consolidado por lote, NF devolutiva, transporte e motivo.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "devolucoes_sigot"},
-                    },
-                    {
-                        "icon": "PROD",
-                        "title": "Produtos",
-                        "description": "Cadastro mestre de materiais usado pelo estoque e programação.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "produtos"},
-                    },
-                ),
-            ),
-            "module_agendamento": ModuleMenuPage(
-                title="Gestão de agendamento",
-                subtitle="Organize programações, janelas, carregamentos e descargas.",
-                options=(
-                    {
-                        "icon": "HOME",
-                        "title": "Agenda Home",
-                        "description": "Tela operacional principal do Terminal/AppSheet.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "home"},
-                    },
-                    {
-                        "icon": "PROG",
-                        "title": "Programações",
-                        "description": "Calendário de programação e demanda.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "programacoes"},
-                    },
-                    {
-                        "icon": "CARG",
-                        "title": "Cargas programadas",
-                        "description": "Lista agrupada de carregamentos previstos.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "cargas_programadas"},
-                    },
-                    {
-                        "icon": "CAR",
-                        "title": "Transportes",
-                        "description": "Agenda unica de descargas e carregamentos.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "transportes_unificados"},
-                    },
-                    {
-                        "icon": "DES",
-                        "title": "Coletas",
-                        "description": "Entradas, saidas e movimentacoes em um unico historico.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "coletas_unificadas"},
-                    },
-                    {
-                        "icon": "FILA",
-                        "title": "Fila operacional",
-                        "description": "Fila, liberação documental, motorista, veículo e destino.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "fila_operacional"},
-                    },
-                    {
-                        "icon": "JAN",
-                        "title": "Gestão de janelas",
-                        "description": "Disponibilidade, bloqueios e reservas de janelas.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "gestao_janelas"},
-                    },
-                    {
-                        "icon": "JCAR",
-                        "title": "Janelas de carregamento",
-                        "description": "Agenda de carregamento por data, hora e tipo de veículo.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "janelas_carregamento"},
-                    },
-                    {
-                        "icon": "JDES",
-                        "title": "Janelas de descarga",
-                        "description": "Agenda de descarga por data e hora.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "janelas_descarga"},
-                    },
-                    {
-                        "icon": "CHK",
-                        "title": "Checklists",
-                        "description": "Checklists normalizados por transporte, resultado e pendencias.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "checklist_normalizado"},
-                    },
-                    {
-                        "icon": "ENT",
-                        "title": "Checklist entrada",
-                        "description": "Recebimento, conferencia documental, divergencias e PDF de arquivo.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "checklist_operacional_entrada"},
-                    },
-                    {
-                        "icon": "SAI",
-                        "title": "Checklist saida",
-                        "description": "Expedicao, conferencia de carga, amarracao e PDF de arquivo.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "checklist_operacional_saida"},
-                    },
-                    {
-                        "icon": "VEI",
-                        "title": "Checklist veiculo",
-                        "description": "Inspecao de veiculo, itens criticos bloqueantes e PDF de arquivo.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "checklist_operacional_veiculo"},
-                    },
-                    {
-                        "icon": "HML",
-                        "title": "Homologacao SIGOT",
-                        "description": "Validador de implantacao das frentes SIGOT no Expedire.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "homologacao_sigot"},
-                    },
-                    {
-                        "icon": "REQ",
-                        "title": "Requisitos AMB2026",
-                        "description": "Checklist contratual SIGOT com status, prioridade e acao recomendada.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "requisitos_amb2026_sigot"},
-                    },
-                ),
-            ),
-            "module_equipamentos": ModuleMenuPage(
-                title="Gestão do terminal",
-                subtitle="Gerencie empilhadeiras, operadores e a governança dos ativos do terminal.",
-                options=(
-                    {
-                        "icon": "EQ",
-                        "title": "Cadastro de equipamentos",
-                        "description": "Empilhadeiras e demais ativos operacionais.",
-                        "route": "equipment",
-                    },
-                    {
-                        "icon": "MAN",
-                        "title": "Manutencoes",
-                        "description": "Preventivas, corretivas, custos, fornecedores e proximas acoes.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "equipamentos_manutencoes"},
-                    },
-                    {
-                        "icon": "HOM",
-                        "title": "Homologacoes",
-                        "description": "Aprovacao GA AM, pareceres, evidencias e gatilhos de re-homologacao.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "equipamentos_homologacoes"},
-                    },
-                    {
-                        "icon": "INSP",
-                        "title": "Inspecoes",
-                        "description": "Checklist, operador, horimetro, nao conformidades e prazos.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "equipamentos_inspecoes"},
-                    },
-                    {
-                        "icon": "CHK",
-                        "title": "Checklist empilhadeiras",
-                        "description": "Checklist diario com respostas S/N/P/NA e PDF de arquivamento.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "equipamentos_checklists_empilhadeiras"},
-                    },
-                    {
-                        "icon": "PEC",
-                        "title": "Pecas criticas",
-                        "description": "Estoque minimo, ponto de reposicao, fornecedor e conferencia periodica.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "equipamentos_pecas_criticas"},
-                    },
-                    {
-                        "icon": "OPER",
-                        "title": "Operadores",
-                        "description": "Operadores habilitados, CNH, certificacao, validade e status.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "operadores_ativos"},
-                    },
-                    {
-                        "icon": "DOC",
-                        "title": "Documentos",
-                        "description": "Arquivos, validades e evidencias vinculadas aos equipamentos.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "equipamentos_documentos"},
-                    },
-                    {
-                        "icon": "MOV",
-                        "title": "Movimentacoes",
-                        "description": "Origem, destino, operador e motivo da movimentacao do equipamento.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "equipamentos_movimentacoes"},
-                    },
-                    {
-                        "icon": "USR",
-                        "title": "Cadastro de usuários",
-                        "description": "Usuários da base geral para permissões e operação.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "usuarios"},
-                    },
-                ),
-            ),
-            "module_transportes": ModuleMenuPage(
-                title="Gestão de transporte",
-                subtitle="Administre frota, condutores, transportadores e documentos operacionais.",
-                options=(
-                    {
-                        "icon": "MOT",
-                        "title": "Motoristas",
-                        "description": "CNH, credenciais, empresa e situação do motorista.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "motoristas"},
-                    },
-                    {
-                        "icon": "CAV",
-                        "title": "Veiculos",
-                        "description": "Cavalos e carretas, DUT, proprietario e documentos.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "veiculos_unificados"},
-                    },
-                    {
-                        "icon": "CAR",
-                        "title": "Notas fiscais",
-                        "description": "Notas e XMLs vinculados aos transportes de descarga.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "notas_fiscais_transporte"},
-                    },
-                    {
-                        "icon": "TRANS",
-                        "title": "Transportadores",
-                        "description": "Empresas transportadoras, CNPJ, localidade e contatos.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "transportadores"},
-                    },
-                    {
-                        "icon": "CAD",
-                        "title": "Cadastros de transporte",
-                        "description": "Visão consolidada dos cadastros vinculados à frota.",
-                        "route": "terminal_view",
-                        "route_args": {"view_id": "cadastros"},
-                    },
-                ),
-            ),
-        }
+        pages = {}
+        for route_key, (title, subtitle, options) in amb_module_pages().items():
+            pages[route_key] = ModuleMenuPage(
+                title=title,
+                subtitle=subtitle,
+                options=options,
+            )
+        return pages
 
     def _ensure_terminal_page(self):
         if "terminal" in self.pages:
@@ -468,6 +145,16 @@ class MainWindow(QMainWindow):
             bridge=self.bridge,
         )
 
+    def _create_estoque_dashboard_page(self):
+        from app.ui.pages.estoque_dashboard_page import EstoqueDashboardPage
+
+        return EstoqueDashboardPage(controller=self.container.terminal_controller)
+
+    def _create_transportes_dashboard_page(self):
+        from app.ui.pages.transportes_dashboard_page import TransportesDashboardPage
+
+        return TransportesDashboardPage(controller=self.container.terminal_controller)
+
     def _create_issuer_page(self):
         from app.ui.pages.issuer_page import IssuerPage
 
@@ -486,6 +173,11 @@ class MainWindow(QMainWindow):
         from app.ui.pages.equipment_page import EquipmentPage
 
         return EquipmentPage(controller=self.container.equipment_controller)
+
+    def _create_inputs_page(self):
+        from app.ui.pages.expedire_inputs_page import ExpedireInputsPage
+
+        return ExpedireInputsPage(controller=self.container.terminal_controller)
 
     def _create_cadastros_page(self):
         from app.ui.pages.cadastros_page import CadastrosPage
