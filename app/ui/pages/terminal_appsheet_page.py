@@ -1347,7 +1347,7 @@ class TerminalAppSheetPage(QWidget):
             QMessageBox.information(
                 self,
                 "Reclassificação",
-                "O novo lote e igual ao atual. Nenhuma alteracao foi feita na Base de Lotes.",
+                "O novo lote e igual ao atual. Nenhuma alteracao foi feita em Lotes Operacionais.",
             )
             return event
         try:
@@ -1359,7 +1359,7 @@ class TerminalAppSheetPage(QWidget):
         QMessageBox.information(
             self,
             "Reclassificação",
-            f"Lote atualizado na Base de Lotes:\n{original} → {novo_lote}",
+            f"Lote atualizado em Lotes Operacionais:\n{original} → {novo_lote}",
         )
         return updated if isinstance(updated, dict) else event
 
@@ -1477,7 +1477,7 @@ class TerminalAppSheetPage(QWidget):
         def operation():
             if table_name in {"Notas Fiscais Transporte"}:
                 return self.controller.refresh_invoice_from_table(table_name, row, source=source)
-            if table_name in {"Base de Lotes"}:
+            if table_name in {"Lotes Operacionais"}:
                 return self.controller.refresh_lot_from_table(table_name, row)
             raise ValueError("Esta tabela nao possui atualizacao automatica por linha.")
 

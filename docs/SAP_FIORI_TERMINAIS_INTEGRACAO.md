@@ -64,11 +64,11 @@ A nova API deve entrar como uma terceira camada, independente da automacao visua
 
 | SAP | Expedire provavel |
 | --- | --- |
-| `NotaFiscal` | `Notas Fiscais Transporte`, `Notas Fiscais`, `Base de Lotes[Número NF]` |
+| `NotaFiscal` | `Notas Fiscais Transporte`, `Notas Fiscais`, `Notas Fiscais do Lote[NotaFiscalId]` |
 | `Transporte` | `Transportes[TransporteId]`, `Transportes Terminal[Transporte]`, `Agendamentos[Transporte]` |
 | `Placa` | `Cavalo`, `Carreta`, `Veiculos[Placa]` conforme operacao |
-| `Material` | `Base de Lotes[Material]` |
-| `Lote` | `Base de Lotes[Lote]`, `Eventos do Lote[Lote]` |
+| `Material` | `Lotes Operacionais[Material]` |
+| `Lote` | `Lotes Operacionais[Lote]`, `Eventos do Lote[Lote]` |
 | `Quantidade` | `PesoLote`, `Quantidade`, `Peso Lote` |
 | `AgRe` | origem fiscal AG/RE ja usada nas visoes de estoque |
 | `Bloquear`, `MotivoBloqueio`, `Observacao` | avarias, bloqueios ou status operacional do lote |
@@ -89,7 +89,7 @@ A nova API deve entrar como uma terceira camada, independente da automacao visua
 3. Expedire consulta a SEFAZ pela chave e preenche os dados XML da nota.
 4. Ao gravar a NF-e, Expedire publica `expedire.terminal.rows.added`.
 5. Se a NF pertence a um transporte de descarga, a integracao publica/resolve a operacao SAP `C`, enviando `NotaFiscal`, `Transporte` e `Placa` da carreta principal.
-6. O retorno da operacao `C` preenche/atualiza `Base de Lotes` com todos os lotes da nota.
+6. O retorno da operacao `C` preenche/atualiza `Lotes Operacionais` e os vinculos em `Notas Fiscais do Lote`.
 7. Se for a primeira NF do transporte:
    - Expedire le a placa da carreta retornada pelo SAP.
    - Procura em `Motoristas[Carreta Atual]` pela carreta operante.

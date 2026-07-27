@@ -80,7 +80,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--seed-from-lotes",
         action="store_true",
-        help="Popula Produtos com materiais distintos da Base de Lotes (se vazia).",
+        help="Popula Produtos com materiais distintos de Lotes Operacionais (se vazia).",
     )
     return parser.parse_args()
 
@@ -103,7 +103,7 @@ def main() -> int:
                 print(f"OK {source_table} -> {target_table}")
             if args.seed_from_lotes:
                 seeded = seed_produtos_from_lotes(cursor)
-                print(f"Produtos semeados a partir de Base de Lotes: {seeded}")
+                print(f"Produtos semeados a partir de Lotes Operacionais: {seeded}")
                 ensure_table(
                     cursor,
                     "Produtos",
@@ -342,7 +342,7 @@ def seed_produtos_from_lotes(cursor) -> int:
         WHERE table_name = %s
           AND COALESCE(TRIM(payload->>'Material'), '') <> ''
         """,
-        ("Base de Lotes",),
+        ("Lotes Operacionais",),
     )
     rows = cursor.fetchall()
     if not rows:

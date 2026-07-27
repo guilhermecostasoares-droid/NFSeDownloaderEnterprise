@@ -68,7 +68,7 @@ class LotEventImagesTests(unittest.TestCase):
                         "Data Evento": "21/07/2026 10:00:00",
                     }
                 ]
-            if name in {"Base de Lotes", "Notas Fiscais Transporte", "Lotes Operacionais"}:
+            if name in {"Notas Fiscais Transporte", "Lotes Operacionais"}:
                 return []
             return []
 

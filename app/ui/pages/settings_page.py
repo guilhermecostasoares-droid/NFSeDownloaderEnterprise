@@ -307,7 +307,7 @@ class SettingsPage(QWidget):
         self.sap_upload_lots.setChecked(bool(sap_terminal.get("upload_consulted_lots", True)))
         sap_form.addRow(self.sap_upload_lots)
 
-        self.sap_lots_table = QLineEdit(str(sap_terminal.get("sap_lots_table") or "Base de Lotes"))
+        self.sap_lots_table = QLineEdit(str(sap_terminal.get("sap_lots_table") or "Lotes Operacionais"))
         sap_form.addRow("Tabela de lotes SAP", self.sap_lots_table)
 
         sap_hint = QLabel(
@@ -418,7 +418,7 @@ class SettingsPage(QWidget):
                 "timeout": int(self.sap_api_timeout.value()),
                 "auto_consult_on_invoice_add": self.sap_auto_consult.isChecked(),
                 "upload_consulted_lots": self.sap_upload_lots.isChecked(),
-                "sap_lots_table": self.sap_lots_table.text().strip() or "Base de Lotes",
+                "sap_lots_table": self.sap_lots_table.text().strip() or "Lotes Operacionais",
             },
         }
         self.config.config.update(updates)

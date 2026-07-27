@@ -77,11 +77,6 @@ DISPLAY_COLUMNS: dict[str, tuple[str, ...]] = {
         "EmitenteNome", "DestinatarioNome", "ValorTotal", "PesoBruto", "Volumes",
         "XMLStatus", "Status",
     ),
-    "Base de Lotes": (
-        "Lote", "Número NF", "Material", "Desc.Material", "Peso Corrigido",
-        "Peso Expedido", "Transporte", "Placa Veículo", "Tipo NF", "Bloqueado",
-        "Cliente",
-    ),
     "Eventos do Lote": (
         "EventoId", "Lote", "TipoEvento", "Tipo Evento", "DataHora", "Transporte",
         "NF", "Peso", "PesoExpedido", "Localizacao", "CodigoEtiqueta", "Origem", "Status",
@@ -336,7 +331,6 @@ FILTER_COLUMNS: dict[str, tuple[str, ...]] = {
         "Material",
         "NF",
     ),
-    "Base de Lotes": ("Cliente", "Material", "Tipo NF", "Bloqueado"),
     "Requisitos AMB2026 Expedire": ("Status Cliente", "Prioridade", "Categoria"),
     "Homologacao Expedire": ("Status", "Prioridade", "Frente"),
     "Checklist Normalizado": ("Tipo Checklist", "Status", "Resultado", "Responsavel"),

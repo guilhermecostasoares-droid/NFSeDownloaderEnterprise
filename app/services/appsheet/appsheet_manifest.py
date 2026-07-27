@@ -271,52 +271,6 @@ class AppSheetManifest:
                 priority=priority,
             )
 
-        if "Base de Lotes" not in tables:
-            base_domain_id, base_domain_label, base_priority = table_domain("Base de Lotes")
-            base_columns = (
-                "Row Id",
-                "Lote",
-                "Número NF",
-                "Numero NF",
-                "Material",
-                "Desc.Material",
-                "Peso Corrigido",
-                "Peso Expedido",
-                "Transporte",
-                "Carregamento",
-                "Placa Veículo",
-                "Tipo NF",
-                "Bloqueado",
-                "Cliente",
-                "Data NF",
-            )
-            tables["Base de Lotes"] = TableDefinition(
-                name="Base de Lotes",
-                domain_id=base_domain_id,
-                domain_label=base_domain_label,
-                columns=tuple(
-                    TableColumn(
-                        name=column,
-                        data_type="number"
-                        if column in {"Peso Corrigido", "Peso Expedido"}
-                        else "string",
-                        required=column == "Row Id",
-                        type_info=resolve_appsheet_type(
-                            column_name=column,
-                            openapi_type="number"
-                            if column in {"Peso Corrigido", "Peso Expedido"}
-                            else "string",
-                            is_key=column == "Row Id",
-                        ),
-                    )
-                    for column in base_columns
-                ),
-                key_columns=("Row Id",),
-                crud=frozenset({"Find"}),
-                actions=(),
-                priority=base_priority,
-            )
-
         for programacoes_name in ("Programações",):
             if programacoes_name not in tables:
                 domain_id, domain_label, priority = table_domain(programacoes_name)
@@ -1024,8 +978,6 @@ class AppSheetManifest:
             ("TransporteVeiculos", "VeiculoId"): ("Veiculos", "VeiculoId"),
             ("TransporteVeiculos", "ResponsavelId"): ("Users", "CPF"),
             ("Notas Fiscais Transporte", "TransporteId"): ("Transportes", "TransporteId"),
-            ("Base de Lotes", "Numero NF"): ("Notas Fiscais Transporte", "Numero"),
-            ("Base de Lotes", "Número NF"): ("Notas Fiscais Transporte", "Numero"),
             ("Lotes Operacionais", "NotaFiscalAtualId"): ("Notas Fiscais", "NotaFiscalId"),
             ("Notas Fiscais do Lote", "LoteId"): ("Lotes Operacionais", "LoteId"),
             ("Notas Fiscais do Lote", "NotaFiscalId"): ("Notas Fiscais", "NotaFiscalId"),
@@ -1150,7 +1102,6 @@ class AppSheetManifest:
             "Programações",
             "Motoristas",
             "Cavalos",
-            "Base de Lotes",
             "Eventos do Lote",
         }:
             for reference in references_for(table_name):
@@ -1168,8 +1119,6 @@ class AppSheetManifest:
             ("Agendamentos", "Programação"): ("Programações", "Chave"),
             ("Programações", "Solicitante"): ("Users", "Nome"),
             ("Programações", "Cliente"): ("Clientes", "CLIENTE"),
-            ("Base de Lotes", "Numero NF"): ("Notas Fiscais Transporte", "Numero"),
-            ("Base de Lotes", "Número NF"): ("Notas Fiscais Transporte", "Numero"),
             ("Lotes Operacionais", "NotaFiscalAtualId"): ("Notas Fiscais", "NotaFiscalId"),
             ("Notas Fiscais do Lote", "LoteId"): ("Lotes Operacionais", "LoteId"),
             ("Notas Fiscais do Lote", "NotaFiscalId"): ("Notas Fiscais", "NotaFiscalId"),

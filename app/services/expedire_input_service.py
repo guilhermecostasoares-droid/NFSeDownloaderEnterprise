@@ -407,7 +407,7 @@ class ExpedireInputService:
         if errors:
             raise ExpedireInputError("; ".join(errors))
 
-        # Lotes Operacionais e a fonte operacional; Base de Lotes foi descontinuada.
+        # Lotes Operacionais e vinculos fiscais sao a fonte operacional.
         imported: dict[str, int] = {}
         for table_name, prepared in prepared_by_table.items():
             if prepared:

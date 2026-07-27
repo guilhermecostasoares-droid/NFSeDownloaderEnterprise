@@ -182,7 +182,8 @@ class SapTerminalEventService:
         *,
         key_column: str,
     ) -> list[dict[str, Any]]:
-        existing = self._index_existing_by_column(table_name, key_column)
+        keys = [str(row.get(key_column) or "").strip() for row in rows]
+        existing = self._index_existing_by_column(table_name, key_column, keys)
         to_add: list[dict[str, Any]] = []
         to_edit: list[dict[str, Any]] = []
         for row in rows:
@@ -209,12 +210,14 @@ class SapTerminalEventService:
             self.terminal_service.edit_rows(table_name, to_edit)
         return to_add + to_edit
 
-    def _index_existing_by_column(self, table_name: str, column: str) -> dict[str, dict[str, Any]]:
+    def _index_existing_by_column(
+        self,
+        table_name: str,
+        column: str,
+        keys: list[str] | tuple[str, ...] | None = None,
+    ) -> dict[str, dict[str, Any]]:
         indexed: dict[str, dict[str, Any]] = {}
-        try:
-            rows = self.terminal_service.fetch_rows(table_name, limit=None) or []
-        except Exception:
-            rows = []
+        rows = self._rows_by_values(table_name, (column,), keys or [], limit=max(len(keys or []), 1))
         for row in rows:
             key = str(row.get(column) or "").strip().casefold()
             if key and key not in indexed:
@@ -236,10 +239,12 @@ class SapTerminalEventService:
         )
         if not transport_id:
             return []
-        try:
-            rows = self.terminal_service.fetch_rows("Notas Fiscais Transporte", limit=None) or []
-        except Exception:
-            return []
+        rows = self._rows_by_values(
+            "Notas Fiscais Transporte",
+            ("TransporteId", "Transporte", "NumeroTransporte"),
+            [transport_id],
+            limit=100,
+        )
         needle = transport_id.casefold()
         result = []
         for row in rows:
@@ -585,10 +590,12 @@ class SapTerminalEventService:
         transport_id = self._first(invoice, "TransporteId", "transport", "Transporte")
         if not transport_id:
             return {}
-        try:
-            rows = self.terminal_service.fetch_rows("Transportes", limit=None)
-        except Exception:
-            return {}
+        rows = self._rows_by_values(
+            "Transportes",
+            ("TransporteId", "NumeroTransporte", "Transporte", "_Id", "Row Id"),
+            [transport_id],
+            limit=20,
+        )
         needle = self._normalize(transport_id)
         needle_digits = self._digits(transport_id)
         for row in rows:
@@ -616,10 +623,12 @@ class SapTerminalEventService:
         transport_id = self._first(transport or {}, "TransporteId", "NumeroTransporte", "Transporte")
         if not transport_id:
             return False
-        try:
-            rows = self.terminal_service.fetch_rows("Notas Fiscais Transporte", limit=None)
-        except Exception:
-            return True
+        rows = self._rows_by_values(
+            "Notas Fiscais Transporte",
+            ("TransporteId", "Transporte", "NumeroTransporte"),
+            [transport_id],
+            limit=3,
+        )
         matches = [
             row
             for row in rows
@@ -660,10 +669,12 @@ class SapTerminalEventService:
 
     def _vehicle_assignment_for_plate(self, plate: str) -> dict[str, Any]:
         plate_norm = self._normalize_plate(plate)
-        try:
-            drivers = self.terminal_service.fetch_rows("Motoristas", limit=None)
-        except Exception:
-            drivers = []
+        drivers = self._rows_by_values(
+            "Motoristas",
+            ("Carreta Atual", "Carreta Operante"),
+            [plate_norm],
+            limit=20,
+        )
         driver = {}
         for row in drivers:
             current = self._normalize_plate(row.get("Carreta Atual"))
@@ -688,15 +699,71 @@ class SapTerminalEventService:
         }
 
     def _trailer_for_plate(self, plate: str) -> dict[str, Any]:
-        try:
-            rows = self.terminal_service.fetch_rows("Carretas", limit=None)
-        except Exception:
-            return {}
+        rows = self._rows_by_values(
+            "Veiculos",
+            ("Placa", "VeiculoId", "Carreta"),
+            [plate],
+            limit=20,
+        )
         needle = self._normalize_plate(plate)
         for row in rows:
-            if self._normalize_plate(row.get("Carreta")) == needle:
+            if self._normalize_plate(
+                row.get("Placa") or row.get("VeiculoId") or row.get("Carreta")
+            ) == needle:
                 return row
         return {}
+
+    def _rows_by_values(
+        self,
+        table_name: str,
+        columns: tuple[str, ...],
+        values: list[Any] | tuple[Any, ...] | set[Any],
+        *,
+        limit: int = 50,
+    ) -> list[dict[str, Any]]:
+        needles = {self._normalize(value) for value in values if self._normalize(value)}
+        if not needles:
+            return []
+        matcher = getattr(self.terminal_service, "_rows_matching_values", None)
+        if callable(matcher):
+            try:
+                rows = matcher(table_name, columns, needles, limit=limit)
+            except Exception:
+                rows = []
+            if isinstance(rows, list):
+                return rows
+
+        result: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for value in values:
+            text = str(value or "").strip()
+            if not text:
+                continue
+            try:
+                rows = self.terminal_service.fetch_rows(
+                    table_name,
+                    limit=limit,
+                    search_text=text,
+                ) or []
+            except Exception:
+                rows = []
+            for row in rows:
+                row_key = str(
+                    row.get("TransporteId")
+                    or row.get("NotaFiscalId")
+                    or row.get("VeiculoId")
+                    or row.get("CPF")
+                    or row.get("Row Id")
+                    or row.get("_Id")
+                    or id(row)
+                )
+                if row_key in seen:
+                    continue
+                seen.add(row_key)
+                result.append(row)
+                if len(result) >= limit:
+                    return result
+        return result
 
     def _apply_transport_assignment(
         self,
@@ -789,10 +856,12 @@ class SapTerminalEventService:
             self.terminal_service.add_rows("TransporteVeiculos", vehicles)
 
     def _transport_has_current_motorista(self, transport_id: str, motorista_id: str) -> bool:
-        try:
-            rows = self.terminal_service.fetch_rows("TransporteMotoristas", limit=None) or []
-        except Exception:
-            return False
+        rows = self._rows_by_values(
+            "TransporteMotoristas",
+            ("TransporteId",),
+            [transport_id],
+            limit=50,
+        )
         needle = self._normalize(transport_id)
         motorista = self._normalize(motorista_id)
         for row in rows:
@@ -810,10 +879,12 @@ class SapTerminalEventService:
         position: str,
         plate: str,
     ) -> bool:
-        try:
-            rows = self.terminal_service.fetch_rows("TransporteVeiculos", limit=None) or []
-        except Exception:
-            return False
+        rows = self._rows_by_values(
+            "TransporteVeiculos",
+            ("TransporteId",),
+            [transport_id],
+            limit=50,
+        )
         needle = self._normalize(transport_id)
         pos = str(position or "").strip().casefold()
         plate_norm = self._normalize_plate(plate)

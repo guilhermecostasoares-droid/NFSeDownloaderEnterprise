@@ -1,4 +1,4 @@
-# Base de Lotes Operacional
+# Lotes Operacionais
 
 ## Objetivo
 
@@ -37,8 +37,7 @@ lote pode entrar e sair mais de uma vez, entao a lista acumula todos os IDs.
 No detalhe do lote a lista aparece como related de `Transportes`; no detalhe
 do transporte aparecem os lotes cujo `Transportes` contem aquele ID.
 
-A antiga `Base de Lotes` saiu da esteira operacional (era espelho SAP
-redundante com o vinculo).
+A antiga base SAP espelhada saiu da esteira operacional por ser redundante com os vinculos. Nao recriar uma tabela espelhada como fonte ativa.
 
 ## Estoque Atual
 

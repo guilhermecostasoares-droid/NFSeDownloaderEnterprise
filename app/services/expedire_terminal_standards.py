@@ -22,18 +22,18 @@ class TerminalStandard:
 EXPEDIRE_STANDARDS: tuple[TerminalStandard, ...] = (
     TerminalStandard(
         area="Lotes e materiais",
-        source_of_truth="Base de Lotes",
+        source_of_truth="Lotes Operacionais",
         operational_view="Estoque Atual",
         key_rule="Lote/SapRef identifica a história única do material.",
-        required_refs=("Eventos do Lote", "Base de Lotes"),
+        required_refs=("Eventos do Lote", "Lotes Operacionais", "Notas Fiscais do Lote"),
         notes="Dados fiscais e materiais não devem ser duplicados em tabelas quentes.",
     ),
     TerminalStandard(
         area="Recepção de lotes",
         source_of_truth="Eventos do Lote",
         operational_view="Eventos do Lote",
-        key_rule="Recepção evidencia coleta física; SAP/Base de Lotes mantém NF, cliente e material.",
-        required_refs=("Base de Lotes", "Localização", "Clientes"),
+        key_rule="Recep??o evidencia coleta f?sica; Lotes Operacionais mant?m NF, cliente e material vigentes.",
+        required_refs=("Lotes Operacionais", "Localiza??o", "Clientes"),
         notes="Entrada deve permanecer enxuta para reduzir sync e erro operacional.",
     ),
     TerminalStandard(
@@ -41,7 +41,7 @@ EXPEDIRE_STANDARDS: tuple[TerminalStandard, ...] = (
         source_of_truth="Eventos do Lote",
         operational_view="Estoque Atual",
         key_rule="Cada saída referencia lote e transporte de carregamento.",
-        required_refs=("Agendamentos", "Base de Lotes"),
+        required_refs=("Agendamentos", "Lotes Operacionais", "Transportes do Lote"),
         notes="Historico operacional fica centralizado em Eventos do Lote.",
     ),
     TerminalStandard(

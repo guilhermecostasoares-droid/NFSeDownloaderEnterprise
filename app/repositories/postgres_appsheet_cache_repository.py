@@ -491,30 +491,11 @@ class PostgresAppSheetCacheRepository:
                 "SELECT raw_payload AS payload FROM {} WHERE {} = %s ORDER BY materialized_at DESC"
             ).format(sql.Identifier(target_table), sql.Identifier(target_column))
             params = [needle]
-        elif table_name == "Base de Lotes":
-            column_map = self._columns_for(table_name)
-            columns = [
-                column_map.get(source)
-                for source in ("Transporte", "Row Id", "Lote", "Numero NF", "Número NF")
-                if column_map.get(source)
-            ]
-            if not columns:
-                return None
-            query = sql.SQL("SELECT raw_payload AS payload FROM {} WHERE {} ORDER BY materialized_at DESC").format(
-                sql.Identifier(target_table),
-                sql.SQL(" OR ").join(
-                    sql.SQL("LOWER({}) = LOWER(%s)").format(sql.Identifier(column))
-                    for column in columns
-                ),
-            )
-            params = [needle for _column in columns]
         elif table_name in {
             "Notas Fiscais",
             "Lotes Operacionais",
             "Notas Fiscais do Lote",
-            "Anomalias de Lote",
             "Imagens",
-            "Reclassificacoes de Lote",
         }:
             column_map = self._columns_for(table_name)
             columns = [

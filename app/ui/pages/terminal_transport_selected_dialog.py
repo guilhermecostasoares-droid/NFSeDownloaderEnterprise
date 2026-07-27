@@ -586,7 +586,7 @@ class TerminalTransportSelectedDialog(QDialog):
     def _action_column_for(target_table: str) -> str:
         if target_table == "Notas Fiscais Transporte":
             return "Atualizar NF"
-        if target_table in {"Base de Lotes", "Transportes do Lote", "Lotes Operacionais"}:
+        if target_table in {"Transportes do Lote", "Lotes Operacionais"}:
             return "Atualizar lote"
         return ""
 

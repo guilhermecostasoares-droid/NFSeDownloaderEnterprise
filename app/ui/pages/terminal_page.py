@@ -31,7 +31,7 @@ MAX_FILTER_VALUES = 250
 QUICK_TABLES = (
     "Agendamentos",
     "Transportes",
-    "Base de Lotes",
+    "Lotes Operacionais",
     "Notas Fiscais Transporte",
     "Eventos do Lote",
 )

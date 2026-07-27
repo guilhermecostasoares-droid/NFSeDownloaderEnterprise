@@ -963,7 +963,6 @@ class TerminalService:
             return SCHEDULE_SYNC_LIMIT
         if table_name in {
             "Motoristas",
-            "Base de Lotes",
             "Clientes",
             "Localização",
             "XML Notas Fiscais",
@@ -1086,6 +1085,18 @@ class TerminalService:
                     normalized = self._normalize_key(value)
                     if normalized:
                         needles.add(normalized)
+            if (
+                reference.target_table == "Lotes Operacionais"
+                and reference.target_column == "Transportes"
+            ):
+                transport_needles = {
+                    self._normalize_key(value)
+                    for column in ("TransporteId", "NumeroTransporte", "Transporte")
+                    for value in self._split_ref_values(source_record.get(column))
+                    if self._normalize_key(value)
+                }
+                if transport_needles:
+                    needles = transport_needles
         elif reference.target_table == "Lotes Operacionais":
             for column in ("Lote", "LoteId", "SapRef", "LoteOriginal"):
                 for value in self._split_ref_values(source_record.get(column)):
@@ -1219,7 +1230,6 @@ class TerminalService:
             "TransporteVeiculos",
             "Notas Fiscais Transporte",
             "Lotes Operacionais",
-            "Base de Lotes",
             "Eventos do Lote",
             "Fotos Transporte",
         }:
@@ -1563,7 +1573,8 @@ class TerminalService:
         )
         detail_columns = {
             "Transportes": ("TransporteId",),
-            "Base de Lotes": ("Carregamento",) if is_loading else ("Transporte", "TransporteId"),
+            "Lotes Operacionais": ("Transportes", "NumeroTransporteSap"),
+            "Transportes do Lote": ("TransporteId", "NumeroTransporte"),
             "Eventos do Lote": ("Transporte", "TransporteId"),
             "Notas Fiscais Transporte": ("TransporteId",),
             "Fotos Transporte": ("TransporteId",),
@@ -1573,7 +1584,7 @@ class TerminalService:
             if self.manifest.get_table(table_name) is None:
                 continue
             table_values = list(identity_values)
-            if not table_values or (table_name == "Base de Lotes" and not is_loading):
+            if not table_values:
                 if number_value not in (None, "") and number_value not in table_values:
                     table_values.append(number_value)
             keys = [{column: value} for column in columns for value in table_values]

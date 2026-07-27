@@ -26,11 +26,36 @@ class FakeTerminalService:
         self.added = []
         self.edited = []
 
-    def fetch_rows(self, table_name, *, limit=None):
-        self.last_fetch = (table_name, limit)
+    def fetch_rows(self, table_name, *, limit=None, search_text=""):
+        self.last_fetch = (table_name, limit, search_text)
         if table_name in self.rows_by_table:
-            return list(self.rows_by_table[table_name])
-        return list(self.existing)
+            rows = list(self.rows_by_table[table_name])
+        else:
+            rows = list(self.existing)
+        if search_text:
+            needle = str(search_text).strip().casefold()
+            rows = [
+                row
+                for row in rows
+                if any(needle in str(value or "").casefold() for value in row.values())
+            ]
+        if limit is not None:
+            return rows[: int(limit)]
+        return rows
+
+    def _rows_matching_values(self, table_name, columns, values, *, limit):
+        needles = {str(value or "").strip().casefold() for value in values if str(value or "").strip()}
+        rows = self.fetch_rows(table_name, limit=None)
+        matched = []
+        for row in rows:
+            for column in columns:
+                value = str(row.get(column) or "").strip().casefold()
+                if value and (value in needles or any(needle in value for needle in needles)):
+                    matched.append(row)
+                    break
+            if len(matched) >= limit:
+                break
+        return matched
 
     def add_rows(self, table_name, rows):
         self.added.append((table_name, rows))
@@ -87,7 +112,7 @@ class SapTerminalEventServiceTests(unittest.TestCase):
                         "Cavalo Atual": "CAV1234",
                     }
                 ],
-                "Carretas": [{"Carreta": "TOR0006", "Carreta 2": "TR20000"}],
+                "Veiculos": [{"Placa": "TOR0006", "Carreta 2": "TR20000"}],
                 "Janelas de Descarga": [{"Row Id": "J1", "Hora": "08:00", "Disponivel?": "Sim"}],
             }
         )
@@ -97,7 +122,7 @@ class SapTerminalEventServiceTests(unittest.TestCase):
                     "enabled": True,
                     "auto_consult_on_invoice_add": True,
                     "upload_consulted_lots": True,
-                    "sap_lots_table": "Base de Lotes",
+                    "sap_lots_table": "Lotes Operacionais",
                 }
             },
             event_bus=bus,

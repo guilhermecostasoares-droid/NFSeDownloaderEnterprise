@@ -88,7 +88,8 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
             "Cor Etiqueta Marcação", "PesoPrevisto", "Volumes",
         ),
         sync_tables=(
-            "Transportes", "Notas Fiscais Transporte", "Base de Lotes",
+            "Transportes", "Notas Fiscais Transporte", "Lotes Operacionais",
+            "Transportes do Lote",
             "Fotos Transporte", "Clientes", "Transportadores", "Users",
             "Operadores Ativos",
         ),
@@ -120,7 +121,8 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
         sync_tables=(
             "Notas Fiscais Transporte",
             "Transportes",
-            "Base de Lotes",
+            "Lotes Operacionais",
+            "Notas Fiscais do Lote",
         ),
     ),
     AppSheetView(

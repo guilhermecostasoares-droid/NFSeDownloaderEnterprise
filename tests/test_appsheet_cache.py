@@ -32,14 +32,14 @@ class AppSheetCacheRepositoryTests(unittest.TestCase):
 
     def test_replace_table_keeps_duplicate_business_keys(self):
         meta = self.cache.replace_table(
-            "Base de Lotes",
+            "Notas Fiscais do Lote",
             [
-                {"Row Id": "L1", "Documento": "A"},
-                {"Row Id": "L1", "Documento": "B"},
+                {"LoteNotaFiscalId": "L1", "Documento": "A"},
+                {"LoteNotaFiscalId": "L1", "Documento": "B"},
             ],
         )
         self.assertEqual(meta["row_count"], 2)
-        rows = self.cache.list_rows("Base de Lotes")
+        rows = self.cache.list_rows("Notas Fiscais do Lote")
         self.assertEqual([row["Documento"] for row in rows], ["A", "B"])
 
     def test_upsert_and_delete(self):
@@ -254,7 +254,7 @@ class TerminalServiceCacheTests(unittest.TestCase):
         self.assertEqual(row["__display__Destino"], "TRANSPORTES SAO GERALDO")
 
     def test_eventos_do_lote_uses_dedicated_event_table_only(self):
-        self.cache.replace_table("Base de Lotes", [{"Row Id": "sap-1", "Lote": "L001"}])
+        self.cache.replace_table("Lotes Operacionais", [{"LoteId": "L001", "Lote": "L001"}])
         self.client.find.return_value = [
             {
                 "EventoId": "evt-1",
@@ -289,8 +289,12 @@ class TerminalServiceCacheTests(unittest.TestCase):
             ],
         )
         self.cache.replace_table(
-            "Base de Lotes",
-            [{"Row Id": "sap-1", "Lote": "L001", "Transporte": "TR-1", "Número NF": "100"}],
+            "Lotes Operacionais",
+            [{"LoteId": "L001", "Lote": "L001", "Transportes": "TR-1", "NFAtual": "100"}],
+        )
+        self.cache.replace_table(
+            "Transportes do Lote",
+            [{"LoteTransporteId": "L001|TR-1", "LoteId": "L001", "TransporteId": "TR-1"}],
         )
         self.cache.replace_table(
             "Eventos do Lote",

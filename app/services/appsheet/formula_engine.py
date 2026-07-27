@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+
 @dataclass(slots=True, frozen=True)
 class AutofillRule:
     """Quando `trigger_column` muda, busca na tabela alvo e copia campos."""
@@ -269,7 +270,7 @@ class FormulaEngine:
         if not barcode:
             return "", ""
 
-        # Prefer regex extraction to avoid loading Base de Lotes.
+        # Prefer regex extraction; do not load lot catalogs during barcode parsing.
         lot = ""
         short = re.match(r"([A-Z]\d{9})", barcode)
         if short:
@@ -279,37 +280,6 @@ class FormulaEngine:
             base_match = re.search(r"\d{2}/\d{2}/\d{2}([A-Z]\d{6})", barcode)
             if sequence_match and base_match:
                 lot = f"{base_match.group(1)}{int(sequence_match.group(1)):03d}"
-
-        if not lot:
-            candidates = []
-            try:
-                candidates = list(
-                    self._provider_rows(
-                        "Base de Lotes",
-                        search_text=barcode[:20],
-                        limit=50,
-                    )
-                )
-            except Exception:
-                candidates = []
-            known_lots = []
-            for row in candidates:
-                candidate_lot = str(row.get("Lote") or row.get("Lotes") or "").strip().upper()
-                if candidate_lot and candidate_lot not in known_lots:
-                    known_lots.append(candidate_lot)
-
-            for candidate in known_lots:
-                if barcode.startswith(candidate) or candidate in barcode:
-                    lot = candidate
-                    break
-                if len(candidate) >= 10 and candidate[:-3] in barcode:
-                    try:
-                        encoded_sequence = f"{int(candidate[-3:]):04d}00"
-                    except ValueError:
-                        encoded_sequence = ""
-                    if encoded_sequence and encoded_sequence in barcode[:32]:
-                        lot = candidate
-                        break
 
         weight = ""
         if lot and barcode.startswith(lot):

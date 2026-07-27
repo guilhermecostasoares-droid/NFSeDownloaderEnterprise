@@ -24,13 +24,8 @@ from app.services.transport_photo_service import TransportPhotoService
 
 SCHEDULE_TABLES = [source.table for source in SCHEDULE_SOURCES]
 WARMUP_CADASTRO_TABLES = (
-    "Clientes",
-    "Produtos",
-    "Transportadores",
-    "Motoristas",
     "Users",
     "Operadores Ativos",
-    "Veiculos",
 )
 
 
@@ -56,7 +51,7 @@ def _dedupe_rows(rows: list[dict]) -> list[dict]:
 
 
 class TerminalController(TerminalScheduleMixin, BaseController):
-    """Controller do módulo Terminal sobre SQLite local."""
+    """Controller do modulo Terminal sobre SQLite local."""
 
     def __init__(self, container):
         super().__init__(container)
@@ -244,53 +239,35 @@ class TerminalController(TerminalScheduleMixin, BaseController):
         return self.service.sync_tables(tables)
 
     def warmup_startup(self, progress=None) -> dict:
-        """Aquecimento leve pós-login: Neon + cadastros + agenda do dia."""
+        """Aquecimento leve pos-login: conexao e cadastros minimos."""
 
         def report(percent: int, message: str):
             if callable(progress):
                 progress(int(percent), str(message))
 
-        report(5, "Conectando ao Neon…")
-        # Abre conexão e valida catálogo sem sync remoto pesado.
+        report(5, "Conectando ao Neon...")
+        # Abre conexao e valida catalogo sem sync remoto pesado.
         try:
             self.cache.has_table("Users")
         except Exception:
             pass
 
-        report(15, "Carregando cadastros…")
+        report(15, "Carregando cadastros essenciais...")
         loaded: list[str] = []
         total = len(WARMUP_CADASTRO_TABLES)
         for index, table_name in enumerate(WARMUP_CADASTRO_TABLES):
             try:
-                self.fetch_rows(table_name, limit=500)
+                self.fetch_rows(table_name, limit=100)
                 loaded.append(table_name)
             except Exception:
                 pass
-            pct = 15 + int(45 * (index + 1) / max(total, 1))
+            pct = 15 + int(70 * (index + 1) / max(total, 1))
             report(pct, f"Cadastro: {table_name}")
-
-        report(65, "Preparando filtros de estoque…")
-        try:
-            self.inventory_filter_options(force=True)
-        except Exception:
-            pass
-
-        report(80, "Carregando agenda do dia…")
-        schedule_count = 0
-        try:
-            schedule = self.fetch_schedule("day", date.today(), sync_remote=False)
-            events = {}
-            if isinstance(schedule, dict):
-                events = schedule.get("events_by_source") or {}
-            schedule_count = sum(len(items or []) for items in events.values())
-        except Exception:
-            schedule = None
-
+        report(90, "Filtros e agenda serao carregados sob demanda...")
         report(100, "Pronto")
         return {
             "cadastros": loaded,
-            "schedule_count": schedule_count,
-            "schedule": schedule,
+            "deferred": ["inventory_filters", "schedule"],
         }
 
     def ensure_related_tables(self, table_name: str):
@@ -330,7 +307,7 @@ class TerminalController(TerminalScheduleMixin, BaseController):
         *,
         limit: int = 1000,
     ) -> list[dict]:
-        """Busca pontual por chave — evita fetch_rows(limit=None) em tabelas grandes."""
+        """Busca pontual por chave - evita fetch_rows(limit=None) em tabelas grandes."""
         needles = {
             self._normalize_ref(value)
             for value in (values or [])
@@ -350,7 +327,7 @@ class TerminalController(TerminalScheduleMixin, BaseController):
                 rows = matcher(table_name, tuple(columns), needles, limit=limit)
             except Exception:
                 rows = None
-            # Exige list[dict] real — MagicMock do service nos testes e truthy e vazio.
+            # Exige list[dict] real - MagicMock do service nos testes e truthy e vazio.
             if isinstance(rows, list) and rows and isinstance(rows[0], dict):
                 return list(rows)
 
@@ -720,7 +697,7 @@ class TerminalController(TerminalScheduleMixin, BaseController):
                 value = str(row.get(column) or "").strip()
                 if value and value not in label_parts:
                     label_parts.append(value)
-            label = " — ".join(label_parts) if label_parts else key
+            label = " - ".join(label_parts) if label_parts else key
             options.append({"key": key, "label": label, "row": dict(row)})
         options.sort(key=lambda item: str(item.get("label") or item.get("key") or "").casefold())
         return options
@@ -1497,7 +1474,7 @@ class TerminalController(TerminalScheduleMixin, BaseController):
         tracking = self.refresh_programacao_tracking_for_transport(updated_transport)
         return {
             **plan,
-            "transport": updated_transport,
+                "transport": transport,
             "tracking": tracking,
             "links_written": len(links),
         }
@@ -1976,7 +1953,7 @@ class TerminalController(TerminalScheduleMixin, BaseController):
             material_track.append(
                 {
                     "row": row,
-                    "material": row.get("Material"),
+                    "material": material_key,
                     "requested": requested,
                     "separated": separated,
                     "shipped": shipped,
@@ -2669,7 +2646,7 @@ class TerminalController(TerminalScheduleMixin, BaseController):
         if not keys:
             # Exige chaves: nunca mais carrega Lotes/Estoque/Base inteiros.
             return {}
-        for table_name in ("Lotes Operacionais", "Base de Lotes", "Estoque Atual"):
+        for table_name in ("Lotes Operacionais", "Estoque Atual"):
             rows = self._rows_by_values(
                 table_name,
                 ("Lote", "Lotes", "LoteId", "LoteOriginal"),
@@ -3228,7 +3205,6 @@ class TerminalController(TerminalScheduleMixin, BaseController):
             "Notas Fiscais Transporte",
             "Eventos do Lote",
             "Fotos Transporte",
-            "Base de Lotes",
             "Checklist Entrada Operacional",
             "Checklist Saida Operacional",
             "Checklist Veiculo Operacional",
@@ -3295,8 +3271,7 @@ class TerminalController(TerminalScheduleMixin, BaseController):
                 else:
                     values.add(str(raw).strip())
             if transport_id and transport_id not in values:
-                if table_name != "Base de Lotes" or transport_number not in values:
-                    continue
+                continue
             elif not transport_id and transport_number and transport_number not in values:
                 continue
             key = str(
@@ -3843,35 +3818,22 @@ class TerminalController(TerminalScheduleMixin, BaseController):
         invoice_digits = {
             self._digits(invoice.get(column))
             for invoice in self._transport_invoices(transport)
-            for column in ("Numero", "NF", "Número NF", "Documento")
+            for column in ("Numero", "NF", "Numero NF", "Documento")
             if self._digits(invoice.get(column))
         }
         search_needles = needles | digit_needles | invoice_digits
+        if not search_needles:
+            return []
+
         rows = self._rows_by_values(
-            "Base de Lotes",
-            (
-                "Transporte",
-                "Descarga",
-                "Carregamento",
-                "Número NF",
-                "Numero NF",
-                "Documento",
-                "NF",
-            ),
+            "Lotes Operacionais",
+            ("Transportes", "NumeroTransporteSap", "NFAtual", "NotaFiscalAtualId"),
             search_needles,
             limit=500,
         )
-        if not rows and search_needles:
-            for needle in list(search_needles)[:5]:
-                try:
-                    rows.extend(
-                        self.fetch_rows("Base de Lotes", limit=100, search_text=needle) or []
-                    )
-                except Exception:
-                    continue
         matches = []
         for row in rows:
-            transport_values = (row.get("Transporte"), row.get("Descarga"), row.get("Carregamento"))
+            transport_values = (row.get("Transportes"), row.get("NumeroTransporteSap"))
             normalized = {
                 self._normalize_ref(value)
                 for value in transport_values
@@ -3880,7 +3842,7 @@ class TerminalController(TerminalScheduleMixin, BaseController):
             digits = {self._digits(value) for value in transport_values if self._digits(value)}
             row_invoice_digits = {
                 self._digits(row.get(column))
-                for column in ("Número NF", "Numero NF", "Documento", "NF")
+                for column in ("NFAtual", "NotaFiscalAtualId")
                 if self._digits(row.get(column))
             }
             if (
@@ -3895,18 +3857,18 @@ class TerminalController(TerminalScheduleMixin, BaseController):
         payload = dict(lot)
         payload.update(
             {
-                "invoice_number": self._first_value(lot, "Número NF", "Numero NF", "Documento", "NF"),
-                "transport": self._first_value(lot, "Transporte", "Descarga", "Carregamento")
+                "invoice_number": self._first_value(lot, "NFAtual", "NotaFiscalAtualId", "Numero NF", "Documento", "NF"),
+                "transport": self._first_value(lot, "Transportes", "NumeroTransporteSap", "Transporte")
                 or self._first_value(transport, "NumeroTransporte", "TransporteId", "Transporte"),
                 "plate": self._first_value(lot, "Placa Veículo", "Placa Veiculo", "Placa")
                 or self._first_value(transport, "VeiculoCarreta1Id", "Carreta 1", "Carreta"),
-                "invoice_date": self._first_value(lot, "Data NF", "DT NF", "DataNotaFiscal"),
-                "ag_re": self._first_value(lot, "Tipo NF", "AgRe", "AgReferencia"),
-                "material": self._first_value(lot, "Material", "CodMaterial"),
-                "batch": self._first_value(lot, "Lote", "Lotes"),
-                "quantity": self._first_value(lot, "Quantidade", "Peso Corrigido", "PesoLote"),
+                "invoice_date": self._first_value(lot, "DataNFAtual", "Data NF", "DT NF", "DataNotaFiscal"),
+                "ag_re": self._first_value(lot, "StatusFiscal", "TipoEstoque", "AgRe", "AgReferencia"),
+                "material": self._first_value(lot, "Material", "MaterialOriginal", "CodMaterial"),
+                "batch": self._first_value(lot, "Lote", "LoteId", "LoteOriginal"),
+                "quantity": self._first_value(lot, "PesoAtual", "PesoRecebido", "Quantidade", "Peso Corrigido", "PesoLote"),
                 "unit": self._first_value(lot, "UnidadeMedida", "Unidade de Origem") or "KG",
-                "gross_weight": self._first_value(lot, "PesoBruto", "Peso Corrigido", "Quantidade"),
+                "gross_weight": self._first_value(lot, "PesoBruto", "PesoAtual", "PesoRecebido", "Peso Corrigido", "Quantidade"),
                 "weight_unit": self._first_value(lot, "UnidadePeso", "Unidade de Peso") or "KG",
             }
         )
@@ -4252,7 +4214,7 @@ class TerminalController(TerminalScheduleMixin, BaseController):
             rows = self.find_related(reference, transport, limit=500)
             if reference.target_table == "Notas Fiscais Transporte":
                 invoices.extend(rows)
-            elif reference.target_table in {"Base de Lotes", "Eventos do Lote"}:
+            elif reference.target_table in {"Lotes Operacionais", "Transportes do Lote", "Eventos do Lote"}:
                 lots.extend(rows)
             elif "CheckList" in reference.target_table or "Checklist" in reference.target_table:
                 checklists.extend(rows)

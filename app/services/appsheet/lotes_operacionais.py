@@ -290,7 +290,13 @@ RECLASSIFICACOES_LOTE_COLUMNS = (
 def build_lotes_operacionais_rows(
     row_provider: Callable[[str], list[dict[str, Any]]],
 ) -> list[dict[str, Any]]:
-    sap_rows = row_provider("Base de Lotes")
+    existing_rows = row_provider(LOTES_OPERACIONAIS_TABLE)
+    if existing_rows:
+        rows = [_ordered(LOTES_OPERACIONAIS_COLUMNS, dict(row)) for row in existing_rows]
+        rows.sort(key=lambda row: str(row.get("Lote") or row.get("LoteId") or ""))
+        return rows
+
+    sap_rows: list[dict[str, Any]] = []
     event_rows = row_provider("Eventos do Lote")
     invoice_rows = build_lote_notas_fiscais_rows(row_provider)
     anomalia_rows = build_anomalias_lote_rows(row_provider)
@@ -456,22 +462,22 @@ def build_lote_notas_fiscais_rows(
     row_provider: Callable[[str], list[dict[str, Any]]],
 ) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
-    for source in row_provider("Base de Lotes"):
-        lote = _lote(source)
-        if not lote:
-            continue
-        nota = _entry_for_lote(source, {})
-        nf = _first(source, nota, keys=("Numero NF", "Numero NF", "NF", "Nota Fiscal", "N NF"))
+    for source in row_provider(LOTES_NOTAS_FISCAIS_TABLE):
+        lote = _first(source, keys=("Lote", "LoteId"))
+        nf = _first(source, keys=("NF", "NotaFiscalId", "Nota Fiscal"))
         lote_id = _lote_id_from_lote(lote)
-        nota_fiscal_id = _nota_fiscal_id(source, nota)
+        nota_fiscal_id = str(source.get("NotaFiscalId") or _nota_fiscal_id(source, {}) or "").strip()
+        if not lote_id or not nota_fiscal_id:
+            continue
         rows.append(
             build_lote_nota_fiscal_row(
                 lote_id=lote_id,
                 nota_fiscal_id=nota_fiscal_id,
                 lote=lote,
                 nf=nf,
-                lote_nota_fiscal_id=make_lote_nota_fiscal_id(lote, nf)
-                or _stable_id("LNF", lote_id, _first(source, keys=("Row Id", "SapRef", "_Id")), nf),
+                lote_nota_fiscal_id=str(source.get("LoteNotaFiscalId") or "").strip()
+                or make_lote_nota_fiscal_id(lote, nf)
+                or _stable_id("LNF", lote_id, nota_fiscal_id),
             )
         )
     return sorted(

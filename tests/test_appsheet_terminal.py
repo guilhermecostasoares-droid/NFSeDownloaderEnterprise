@@ -41,7 +41,7 @@ class AppSheetManifestTests(unittest.TestCase):
         self.assertIn("Notas Fiscais Transporte", manifest.tables)
         self.assertIn("Fotos Transporte", manifest.tables)
         self.assertIn("Operadores Ativos", manifest.tables)
-        self.assertNotIn("Base de Lotes", manifest.tables)
+        self.assertNotIn("terminal_listas", manifest.tables)
 
     def test_domains_cover_all_tables(self):
         from app.services.appsheet.data_policy import is_hidden_infrastructure_table
@@ -104,8 +104,8 @@ class TerminalServiceTests(unittest.TestCase):
     def test_build_selector_quotes_table_with_spaces(self):
         client = AppSheetClient("app", "key")
         service = TerminalService(client)
-        selector = service._build_selector("Base de Lotes", limit=100)
-        self.assertIn('"Base de Lotes"', selector)
+        selector = service._build_selector("Lotes Operacionais", limit=100)
+        self.assertIn('"Lotes Operacionais"', selector)
         self.assertIn("100", selector)
 
     def test_filter_rows_by_search_text(self):

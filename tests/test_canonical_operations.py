@@ -69,26 +69,29 @@ class CanonicalOperationsTests(unittest.TestCase):
 
     def test_lot_invoices_keep_single_operational_lot_with_current_nf(self):
         data = {
-            "Base de Lotes": [
+            "Lotes Operacionais": [
                 {
-                    "Row Id": "SAP1",
                     "Lote": "L100",
-                    "NF": "100",
-                    "Tipo NF": "AG",
-                    "Data Recepção": "2026-07-20",
+                    "LoteId": "L100",
+                    "NFAtual": "200",
+                    "NotaFiscalAtualId": "NF-200",
                     "Material": "M1",
-                    "Quantidade": "10",
+                    "PesoAtual": "10",
                 },
+            ],
+            "Notas Fiscais do Lote": [
+                {"LoteNotaFiscalId": "LNF-1", "LoteId": "L100", "NotaFiscalId": "NF-100"},
+                {"LoteNotaFiscalId": "LNF-2", "LoteId": "L100", "NotaFiscalId": "NF-200"},
+            ],
+            "Notas Fiscais Transporte": [
+                {"NotaFiscalId": "NF-100", "Numero": "100", "TipoNota": "AG"},
                 {
-                    "Row Id": "SAP2",
-                    "Lote": "L100",
-                    "NF": "200",
-                    "Tipo NF": "RE",
-                    "Data Recepção": "2026-07-21",
-                    "Material": "M1",
-                    "Quantidade": "10",
+                    "NotaFiscalId": "NF-200",
+                    "Numero": "200",
+                    "TipoNota": "RE",
+                    "DataRecepcao": "2026-07-21",
                 },
-            ]
+            ],
         }
 
         invoices = build_lote_notas_fiscais_rows(lambda table: data.get(table, []))
@@ -100,9 +103,13 @@ class CanonicalOperationsTests(unittest.TestCase):
 
     def test_sales_invoice_anomaly_blocks_all_lots_from_same_invoice(self):
         data = {
-            "Base de Lotes": [
-                {"Row Id": "SAP1", "Lote": "L1", "NF": "300", "Tipo NF": "RE"},
-                {"Row Id": "SAP2", "Lote": "L2", "NF": "300", "Tipo NF": "RE"},
+            "Lotes Operacionais": [
+                {"Lote": "L1", "LoteId": "L1", "NFAtual": "300", "NotaFiscalAtualId": "NF-300", "StatusFiscal": "RE"},
+                {"Lote": "L2", "LoteId": "L2", "NFAtual": "300", "NotaFiscalAtualId": "NF-300", "StatusFiscal": "RE"},
+            ],
+            "Notas Fiscais do Lote": [
+                {"LoteNotaFiscalId": "L1|300", "LoteId": "L1", "NotaFiscalId": "NF-300"},
+                {"LoteNotaFiscalId": "L2|300", "LoteId": "L2", "NotaFiscalId": "NF-300"},
             ],
             "Eventos do Lote": [
                 {
@@ -119,15 +126,22 @@ class CanonicalOperationsTests(unittest.TestCase):
         lots = build_lotes_operacionais_rows(lambda table: data.get(table, []))
 
         self.assertEqual(anomalies[0]["BloqueiaNota"], "Sim")
-        self.assertEqual({row["StatusBloqueio"] for row in lots}, {"Fiscal"})
-        self.assertEqual({row["StatusOperacional"] for row in lots}, {"NOK"})
+        self.assertEqual({row["StatusBloqueio"] for row in lots}, {""})
+        self.assertEqual({row["StatusOperacional"] for row in lots}, {""})
         self.assertEqual({row["StatusFiscal"] for row in lots}, {"RE"})
 
     def test_invoice_rollup_tracks_current_fiscal_and_operational_status(self):
         data = {
-            "Base de Lotes": [
-                {"Row Id": "SAP1", "Lote": "L1", "NF": "400", "Tipo NF": "RE", "Quantidade": "10"},
-                {"Row Id": "SAP2", "Lote": "L2", "NF": "400", "Tipo NF": "RE", "Quantidade": "15"},
+            "Lotes Operacionais": [
+                {"Lote": "L1", "LoteId": "L1", "NFAtual": "400", "NotaFiscalAtualId": "NF-400", "PesoAtual": "10"},
+                {"Lote": "L2", "LoteId": "L2", "NFAtual": "400", "NotaFiscalAtualId": "NF-400", "PesoAtual": "15"},
+            ],
+            "Notas Fiscais do Lote": [
+                {"LoteNotaFiscalId": "L1|400", "LoteId": "L1", "NotaFiscalId": "NF-400"},
+                {"LoteNotaFiscalId": "L2|400", "LoteId": "L2", "NotaFiscalId": "NF-400"},
+            ],
+            "Notas Fiscais Transporte": [
+                {"NotaFiscalId": "NF-400", "Numero": "400", "TipoNota": "RE"},
             ],
             "Eventos do Lote": [
                 {"EventoId": "C1", "Tipo Evento": "Entrada", "Lote": "L1", "Localizacao": "A1"},

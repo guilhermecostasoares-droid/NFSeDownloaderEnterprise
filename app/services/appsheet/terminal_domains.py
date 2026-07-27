@@ -48,7 +48,6 @@ _TABLE_DOMAIN: dict[str, tuple[str, int]] = {
     "Notas Fiscais do Lote": ("estoque_lotes", 5),
     "Transportes do Lote": ("estoque_lotes", 6),
     "Imagens": ("estoque_lotes", 8),
-    "Base de Lotes": ("estoque_lotes", 10),
     "Movimentações e Gestão de Estoque": ("estoque_lotes", 2),
     "Movimentações Internas": ("estoque_lotes", 3),
     "Lotes Movimentações Internas": ("estoque_lotes", 4),

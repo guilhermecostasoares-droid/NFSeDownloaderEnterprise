@@ -152,10 +152,10 @@ class TableViewsTests(unittest.TestCase):
     def test_notas_fiscais_display_hides_related(self):
         columns = display_columns_for(
             "Notas Fiscais Transporte",
-            ["Numero", "Related Base de Lotes", "Refresh", "Status", "CampoLivre1"],
+            ["Numero", "Related Lotes Operacionais", "Refresh", "Status", "CampoLivre1"],
         )
         self.assertIn("Numero", columns)
-        self.assertNotIn("Related Base de Lotes", columns)
+        self.assertNotIn("Related Lotes Operacionais", columns)
         self.assertNotIn("Refresh", columns)
 
     def test_ids_are_hidden_from_display_detail_and_forms(self):
@@ -232,20 +232,20 @@ class TableViewsTests(unittest.TestCase):
 
 
 class TerminalServiceRelationTests(unittest.TestCase):
-    def test_find_related_matches_invoice_number_to_base_lotes(self):
+    def test_find_related_matches_invoice_number_to_lotes_operacionais(self):
         client = MagicMock()
         service = TerminalService(client)
         service._load_rows = MagicMock(
             return_value=[
-                {"Row Id": "L1", "Número NF": "100", "Lote": "L1"},
-                {"Row Id": "L2", "Número NF": "200", "Lote": "L2"},
-                {"Row Id": "L3", "Número NF": "100", "Lote": "L3"},
+                {"LoteId": "L1", "NFAtual": "100", "Lote": "L1"},
+                {"LoteId": "L2", "NFAtual": "200", "Lote": "L2"},
+                {"LoteId": "L3", "NFAtual": "100", "Lote": "L3"},
             ]
         )
         reference = TableReference(
             source_column="Numero",
-            target_table="Base de Lotes",
-            target_column="Número NF",
+            target_table="Lotes Operacionais",
+            target_column="NFAtual",
             label="Ver lotes",
             reverse=True,
         )
@@ -348,23 +348,23 @@ class TerminalServiceRelationTests(unittest.TestCase):
         self.assertEqual(len(matched), 1)
         self.assertEqual(matched[0]["AgendamentoEventoId"], "EV-1")
 
-    def test_find_related_base_lotes_by_transporte(self):
+    def test_find_related_lotes_operacionais_by_transporte(self):
         client = MagicMock()
         service = TerminalService(client)
         service._load_rows = MagicMock(
             return_value=[
-                {"Row Id": "B1", "Lote": "0923", "Transporte": "6102595677"},
-                {"Row Id": "B2", "Lote": "0924", "Descarga": "abc", "Transporte": ""},
-                {"Row Id": "B3", "Lote": "0999", "Transporte": "x"},
+                {"LoteId": "B1", "Lote": "0923", "Transportes": "6102595677"},
+                {"LoteId": "B2", "Lote": "0924", "Transportes": "abc"},
+                {"LoteId": "B3", "Lote": "0999", "Transportes": "x"},
             ]
         )
         reference = TableReference(
             source_column="_Id",
-            target_table="Base de Lotes",
-            target_column="Transporte",
+            target_table="Lotes Operacionais",
+            target_column="Transportes",
             label="Romaneio",
             reverse=True,
-            target_key_columns=("Row Id", "Lote", "_Id"),
+            target_key_columns=("LoteId", "Lote"),
         )
         matched = service.find_related(
             reference,

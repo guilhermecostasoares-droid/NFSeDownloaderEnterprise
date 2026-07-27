@@ -186,7 +186,7 @@ class ExpedireInputServiceTests(unittest.TestCase):
         self.assertIn("Lotes Operacionais", add_calls)
         self.assertIn("Eventos do Lote", add_calls)
         self.assertIn("Transportes do Lote", add_calls)
-        self.assertNotIn("Base de Lotes", add_calls)
+        self.assertNotIn("municipios", add_calls)
         self.assertNotIn("Anomalias de Lote", add_calls)
         self.assertEqual(add_calls["Lotes Operacionais"][0]["Lote"], "L100")
         self.assertEqual(add_calls["Lotes Operacionais"][0]["TemEntrada"], "Sim")

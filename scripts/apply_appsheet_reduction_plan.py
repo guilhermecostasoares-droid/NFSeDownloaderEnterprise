@@ -110,7 +110,7 @@ def resolve_target(action: str) -> str:
     if "notas fiscais transporte" in text:
         return "Notas Fiscais Transporte"
     if "base de lotes" in text:
-        return "Base de Lotes"
+        return "Lotes Operacionais"
     if "somente janelas" in text:
         return "Janelas"
     if "endereços" in text or "enderecos" in text:

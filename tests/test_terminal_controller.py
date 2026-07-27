@@ -1003,7 +1003,7 @@ class TerminalControllerStageTest(unittest.TestCase):
                         "Peso": "10",
                     },
                 ]
-            if table_name == "Base de Lotes":
+            if table_name == "Lotes Operacionais":
                 return [
                     {"Lote": "L1", "Material": "MAT-1", "Peso": "10"},
                     {"Lote": "L2", "Material": "MAT-1", "Peso": "5"},

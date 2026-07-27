@@ -18,8 +18,8 @@ def test_estoque_atual_uses_only_lotes_operacionais():
                     "LocalizacaoAtual": "Patio",
                 }
             ],
-            "Base de Lotes": [
-                {"Lote": "SHOULD-NOT-APPEAR", "Quantidade": "99"},
+            "Notas Fiscais Transporte": [
+                {"Numero": "SHOULD-NOT-APPEAR", "PesoBruto": "99"},
             ],
         }.get(table, [])
     )
@@ -33,7 +33,7 @@ def test_estoque_atual_uses_only_lotes_operacionais():
 def test_estoque_atual_empty_without_operacionais():
     rows = build_estoque_atual_rows(
         lambda table: {
-            "Base de Lotes": [{"Lote": "L001", "Quantidade": "10"}],
+            "Notas Fiscais Transporte": [{"Numero": "2060748", "PesoBruto": "10"}],
         }.get(table, [])
     )
     assert rows == []

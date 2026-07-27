@@ -7,7 +7,7 @@ Tabelas canonicas principais:
 - Transportes
 - Transportes Terminal
 - Agendamentos
-- Base de Lotes
+- Lotes Operacionais
 - Notas Fiscais Transporte
 - Eventos do Lote
 - Estoque Atual

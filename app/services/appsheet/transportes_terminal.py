@@ -39,7 +39,8 @@ def build_transportes_terminal_rows(
     agendamentos = row_provider("Agendamentos")
     transportes = row_provider("Transportes")
     eventos_lote = row_provider("Eventos do Lote")
-    base_lotes = row_provider("Base de Lotes")
+    lotes_operacionais = row_provider("Lotes Operacionais")
+    transportes_lote = row_provider("Transportes do Lote")
 
     records: dict[str, dict[str, Any]] = {}
 
@@ -76,17 +77,23 @@ def build_transportes_terminal_rows(
             date_end_keys=("Final Carregamento",),
         )
 
-    for row in base_lotes:
-        key = _transport_key(row)
+    lotes_by_id = {
+        str(row.get("LoteId") or row.get("Lote") or "").strip(): row
+        for row in lotes_operacionais
+        if str(row.get("LoteId") or row.get("Lote") or "").strip()
+    }
+    for row in transportes_lote:
+        key = _first(row, "TransporteId", "NumeroTransporte", "Transporte")
         if not key:
             continue
+        lot = lotes_by_id.get(str(row.get("LoteId") or row.get("Lote") or "").strip(), {})
         target = _record(records, key, row)
-        _add_set_value(target, "_lotes", _first(row, "Lote"))
-        _add_set_value(target, "_nfs", _first(row, "Número NF", "Documento", "Row Id NF"))
-        _add_source(target, "Base de Lotes")
-        _put_if_blank(target, "Cliente", _first(row, "Nome Cliente", "Cliente"))
-        _put_if_blank(target, "Peso", _first(row, "Quantidade", "Peso Corrigido"))
-        _put_if_blank(target, "Status Operacional", _first(row, "Status Nf", "Escoada?", "Bloqueado"))
+        _add_set_value(target, "_lotes", _first(row, "Lote", "LoteId") or _first(lot, "Lote", "LoteId"))
+        _add_set_value(target, "_nfs", _first(row, "NFAtual", "NotaFiscal", "NotaFiscalId") or _first(lot, "NFAtual", "NotaFiscalAtualId"))
+        _add_source(target, "Transportes do Lote")
+        _put_if_blank(target, "Cliente", _first(row, "NomeCliente", "Cliente") or _first(lot, "NomeCliente", "Cliente"))
+        _put_if_blank(target, "Peso", _first(row, "Peso", "PesoAtual") or _first(lot, "PesoAtual", "PesoRecebido"))
+        _put_if_blank(target, "Status Operacional", _first(row, "StatusOperacional") or _first(lot, "StatusOperacional"))
 
     for row in eventos_lote:
         key = _transport_key(row)

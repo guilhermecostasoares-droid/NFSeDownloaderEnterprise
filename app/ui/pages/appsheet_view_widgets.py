@@ -329,7 +329,7 @@ class AppSheetTableView(QWidget):
         if table_name in {"Notas Fiscais Transporte"}:
             self._action_table_name = table_name
             self._action_label = "Atualizar NF"
-        elif table_name in {"Base de Lotes"}:
+        elif table_name in {"Lotes Operacionais"}:
             self._action_table_name = table_name
             self._action_label = "Atualizar lote"
         else:

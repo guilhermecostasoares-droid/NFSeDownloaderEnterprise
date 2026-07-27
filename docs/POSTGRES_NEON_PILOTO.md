@@ -125,7 +125,7 @@ Para garantir as bases de cadastro operacional `Produtos` e
 python scripts\postgres_ensure_produtos_prioridades.py
 ```
 
-Opcional: semear `Produtos` a partir de materiais distintos em `Base de Lotes`
+Opcional: semear `Produtos` a partir de materiais distintos em `Lotes Operacionais`
 (somente se `Produtos` ainda estiver vazia):
 
 ```powershell
