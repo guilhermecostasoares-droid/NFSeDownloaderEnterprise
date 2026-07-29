@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from app.core.tenant_context import TenantContext
 from app.services.appsheet.appsheet_client import AppSheetError
 from app.services.appsheet.postgres_terminal_client import PostgresTerminalClient
 
@@ -25,13 +26,17 @@ def is_terminal_configured(config: dict[str, Any]) -> bool:
 
 
 def build_terminal_cache(config: dict[str, Any], *, database=None):
-    del config, database
+    del database
     from app.repositories.postgres_appsheet_cache_repository import (
         PostgresAppSheetCacheRepository,
     )
 
     try:
-        return PostgresAppSheetCacheRepository()
+        tenant = TenantContext.from_config(config)
+        return PostgresAppSheetCacheRepository(
+            company_id=tenant.company_id,
+            branch_id=tenant.branch_id,
+        )
     except RuntimeError as error:
         raise AppSheetError(str(error)) from error
 

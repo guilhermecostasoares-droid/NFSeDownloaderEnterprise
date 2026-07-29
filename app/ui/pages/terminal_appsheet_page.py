@@ -28,12 +28,12 @@ from app.services.appsheet.appsheet_views import (
 )
 from app.services.appsheet.checklists_operacionais import OPERATIONAL_CHECKLIST_TABLES
 from app.services.appsheet.lotes_operacionais import TIPOS_ANOMALIA
-from app.services.appsheet.table_views import visible_columns_for
 from app.services.appsheet.server_query_filters import (
     UI_PAGE_SIZE,
     is_server_side_filter_table,
     normalize_query_limit,
 )
+from app.services.appsheet.table_views import visible_columns_for
 from app.services.sefaz_nfe_distribution_service import (
     distribution_settings,
     environment_certificate_password,

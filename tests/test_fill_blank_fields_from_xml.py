@@ -8,7 +8,6 @@ from unittest.mock import MagicMock
 from app.controllers.management_controller import ManagementController
 from app.models.entities.service_invoice_record import ServiceInvoiceRecord
 
-
 SAMPLE_XML = b"""<?xml version="1.0" encoding="UTF-8"?>
 <NFSe xmlns="http://www.sped.fazenda.gov.br/nfse">
   <infNFSe Id="NFS31362071225284506000443260000003895826060002972288">

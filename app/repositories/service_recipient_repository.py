@@ -5,10 +5,12 @@ from app.repositories.base_repository import BaseRepository
 
 
 class ServiceRecipientRepository(BaseRepository):
+    scoped = True
+
     """Repositório de tomadores de serviço."""
 
-    def __init__(self, db, audit_service=None):
-        super().__init__(db)
+    def __init__(self, db, audit_service=None, tenant_context=None):
+        super().__init__(db, tenant_context=tenant_context)
         self.table_name = "service_recipients"
         self.model = ServiceRecipient
         self.audit_service = audit_service
@@ -27,6 +29,7 @@ class ServiceRecipientRepository(BaseRepository):
         """
         where: list[str] = []
         parameters: list[str | int] = []
+        self.append_scope(where, parameters)
         cleaned_term = (term or "").strip()
         if cleaned_term:
             like_term = f"%{cleaned_term}%"
@@ -53,8 +56,7 @@ class ServiceRecipientRepository(BaseRepository):
         elif document_kind == "cnpj":
             where.append("LENGTH(document) = 14")
 
-        if where:
-            sql += "\nWHERE " + "\n  AND ".join(where)
+        sql += "\nWHERE " + "\n  AND ".join(where)
         sql += " ORDER BY name COLLATE NOCASE ASC, code ASC LIMIT ?"
         parameters.append(int(limit))
         rows = self.query(sql, tuple(parameters))
@@ -66,8 +68,10 @@ class ServiceRecipientRepository(BaseRepository):
             SELECT *
             FROM {self.table_name}
             WHERE document = ?
+              AND company_id = ?
+              AND branch_id = ?
             """,
-            (document,),
+            (document, *self.scope_values()),
         )
         if not rows:
             return None
@@ -79,8 +83,10 @@ class ServiceRecipientRepository(BaseRepository):
             SELECT *
             FROM {self.table_name}
             WHERE code = ?
+              AND company_id = ?
+              AND branch_id = ?
             """,
-            (code,),
+            (code, *self.scope_values()),
         )
         if not rows:
             return None
@@ -105,9 +111,11 @@ class ServiceRecipientRepository(BaseRepository):
                 address_zip,
                 municipality_code,
                 created_at,
-                updated_at
+                updated_at,
+                company_id,
+                branch_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 values["code"],
@@ -124,6 +132,8 @@ class ServiceRecipientRepository(BaseRepository):
                 values["municipality_code"],
                 now,
                 now,
+                self.company_id,
+                self.branch_id,
             ),
         )
         recipient_id = int(cursor.lastrowid)
@@ -133,6 +143,7 @@ class ServiceRecipientRepository(BaseRepository):
             after=self._find_row(recipient_id),
             source="service_recipient_repository",
         )
+        self._sync_party(values)
         return recipient_id
 
     def upsert(self, values: dict) -> tuple[int, str]:
@@ -163,6 +174,8 @@ class ServiceRecipientRepository(BaseRepository):
                 municipality_code = ?,
                 updated_at = ?
             WHERE id = ?
+              AND company_id = ?
+              AND branch_id = ?
             """,
             (
                 values["code"],
@@ -179,6 +192,8 @@ class ServiceRecipientRepository(BaseRepository):
                 values["municipality_code"],
                 now,
                 recipient_id,
+                self.company_id,
+                self.branch_id,
             ),
         )
         self._audit(
@@ -188,10 +203,21 @@ class ServiceRecipientRepository(BaseRepository):
             after=self._find_row(recipient_id),
             source="service_recipient_repository",
         )
+        self._sync_party(values)
 
     def delete(self, record_id):
         before = self._find_row(record_id)
-        result = super().delete(record_id)
+        self.execute(
+            f"""
+            DELETE
+            FROM {self.table_name}
+            WHERE id = ?
+              AND company_id = ?
+              AND branch_id = ?
+            """,
+            (record_id, self.company_id, self.branch_id),
+        )
+        result = None
         self._audit(
             "delete",
             record_id,
@@ -207,8 +233,10 @@ class ServiceRecipientRepository(BaseRepository):
             SELECT *
             FROM {self.table_name}
             WHERE id = ?
+              AND company_id = ?
+              AND branch_id = ?
             """,
-            (recipient_id,),
+            (recipient_id, self.company_id, self.branch_id),
         )
         return dict(rows[0]) if rows else None
 
@@ -224,3 +252,66 @@ class ServiceRecipientRepository(BaseRepository):
             source=source,
             metadata=metadata,
         )
+
+    def _sync_party(self, values: dict) -> None:
+        try:
+            self.execute(
+                """
+                INSERT INTO erp_parties(
+                    company_id,
+                    branch_id,
+                    code,
+                    name,
+                    document,
+                    party_type,
+                    is_customer,
+                    is_payer,
+                    municipal_registration,
+                    city,
+                    state,
+                    address_street,
+                    address_number,
+                    address_district,
+                    address_zip,
+                    municipality_code,
+                    active,
+                    created_at,
+                    updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, 'Cliente', 1, 1, ?, ?, ?, ?, ?, ?, ?, ?, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                ON CONFLICT(company_id, branch_id, code) DO UPDATE SET
+                    name = excluded.name,
+                    document = excluded.document,
+                    party_type = excluded.party_type,
+                    is_customer = 1,
+                    is_payer = 1,
+                    municipal_registration = excluded.municipal_registration,
+                    city = excluded.city,
+                    state = excluded.state,
+                    address_street = excluded.address_street,
+                    address_number = excluded.address_number,
+                    address_district = excluded.address_district,
+                    address_zip = excluded.address_zip,
+                    municipality_code = excluded.municipality_code,
+                    updated_at = CURRENT_TIMESTAMP
+                """,
+                (
+                    self.company_id,
+                    self.branch_id,
+                    values["code"],
+                    values["name"],
+                    values["document"],
+                    values.get("municipal_registration", ""),
+                    values.get("address_city", ""),
+                    values.get("address_state", ""),
+                    values.get("address_street", ""),
+                    values.get("address_number", ""),
+                    values.get("address_district", ""),
+                    values.get("address_zip", ""),
+                    values.get("municipality_code", ""),
+                ),
+            )
+        except Exception:
+            if hasattr(self.db, "rollback"):
+                self.db.rollback()
+            raise

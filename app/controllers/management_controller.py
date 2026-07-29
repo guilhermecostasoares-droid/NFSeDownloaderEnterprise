@@ -215,7 +215,7 @@ class ManagementController(QObject):
         rows = self.upload_import.load_upload_rows(file_path)
         stats = self.container.service_invoice_repository.apply_upload_status_from_sap(
             rows,
-            recipient_repository=self.container.service_recipient_repository,
+            recipient_repository=self.container.erp_foundation_repository,
         )
         stats.update(self.upload_import.last_parse_stats)
         self._notify_dashboard_refresh()

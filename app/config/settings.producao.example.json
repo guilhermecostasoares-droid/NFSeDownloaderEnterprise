@@ -1,0 +1,19 @@
+{
+    "environment": "producao",
+    "sap_terminal_api": {
+        "environment": "producao",
+        "enabled": true
+    },
+    "sefaz_nfe_distribution": {
+        "environment": "producao"
+    },
+    "sefaz_cte_distribution": {
+        "environment": "producao"
+    },
+    "fiscal_webservices": {
+        "environment": "producao",
+        "allow_production": true
+    },
+    "nfse_environment": "producao",
+    "log_level": "WARNING"
+}

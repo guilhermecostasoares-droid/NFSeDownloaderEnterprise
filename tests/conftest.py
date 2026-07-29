@@ -1,8 +1,18 @@
 from __future__ import annotations
 
+import os
+import tempfile
 from pathlib import Path
 
 import pytest
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PYTEST_TEMP_ROOT = PROJECT_ROOT / ".tmp"
+PYTEST_TEMP_ROOT.mkdir(exist_ok=True)
+os.environ.setdefault("TMP", str(PYTEST_TEMP_ROOT))
+os.environ.setdefault("TEMP", str(PYTEST_TEMP_ROOT))
+os.environ.setdefault("TMPDIR", str(PYTEST_TEMP_ROOT))
+tempfile.tempdir = str(PYTEST_TEMP_ROOT)
 
 SLOW_TEST_FILES = {
     "test_nfse_download_service.py",

@@ -1,5 +1,6 @@
 import unittest
 
+from app.core.tenant_context import TenantContext
 from app.repositories.service_recipient_repository import ServiceRecipientRepository
 from tests.helpers import MemoryDatabase
 
@@ -79,6 +80,24 @@ class ServiceRecipientRepositoryTests(unittest.TestCase):
         self.assertIsNotNone(by_document)
         self.assertIsNotNone(by_code)
         self.assertEqual(by_document.id, by_code.id)
+
+    def test_recipients_are_isolated_by_branch_scope(self):
+        branch_a = ServiceRecipientRepository(
+            self.database,
+            tenant_context=TenantContext(company_id="empresa", branch_id="filial-a"),
+        )
+        branch_b = ServiceRecipientRepository(
+            self.database,
+            tenant_context=TenantContext(company_id="empresa", branch_id="filial-b"),
+        )
+
+        branch_a.create(self._sample_values(name="Tomador A"))
+        branch_b.create(self._sample_values(name="Tomador B"))
+
+        self.assertEqual(branch_a.find_by_code("9840").name, "Tomador A")
+        self.assertEqual(branch_b.find_by_code("9840").name, "Tomador B")
+        self.assertEqual(len(branch_a.list_all()), 1)
+        self.assertEqual(len(branch_b.list_all()), 1)
 
 
 if __name__ == "__main__":

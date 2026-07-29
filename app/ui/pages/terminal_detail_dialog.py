@@ -80,7 +80,7 @@ class TerminalDetailDialog(QDialog):
             layout = QVBoxLayout(self)
 
         title = QLabel(self._title_text())
-        title.setStyleSheet("font-size: 16px; font-weight: 700; color: #1a2332;")
+        title.setStyleSheet("font-size: 16px; font-weight: 700; color: #18212F;")
         layout.addWidget(title)
 
         self._invalidate_related_workers()

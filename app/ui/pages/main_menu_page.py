@@ -9,6 +9,8 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSizePolicy,
+    QTreeWidget,
+    QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -77,115 +79,223 @@ class MainMenuPage(QWidget):
 
     MODULES = (
         (
-            "SGQ",
-            "Sistema de Gestao da Qualidade",
-            "ISO, evidencias, NCs, requisitos AMB2026 e homologacao operacional.",
-            "module_sgq",
+            "OP",
+            "Operacional",
+            "Terminal, armazem, expedicao, viagens e circulacao de veiculos.",
+            "module_operacional",
         ),
         (
-            "FT",
-            "Implantacao de novo armazem (Footprint)",
-            "Cronograma, milestones, status reports e go-live de footprint.",
-            "module_footprint",
+            "FIN",
+            "Financeiro",
+            "NFS-e, contas a pagar, contas a receber e documentos fiscais.",
+            "module_financeiro",
         ),
         (
-            "EQ",
-            "Governanca de Equipamentos",
-            "Cadastro, homologacao GA AM, manutencoes, pecas e checklists de startup.",
-            "module_equipamentos",
+            "RH",
+            "RH",
+            "Colaboradores, operadores, treinamentos, EPI, DDS e ocorrencias.",
+            "module_rh",
         ),
         (
-            "SST",
-            "Saude e Seguranca",
-            "DDS, EPI, ocorrencias, inspecao de patio, treinamentos e operadores.",
-            "module_sst",
+            "CTL",
+            "Controladoria",
+            "Indicadores, metas, auditorias, SGQ, custos e plano de contas.",
+            "module_controladoria",
         ),
         (
-            "EST",
-            "Qualidade de Estocagem",
-            "Gestão de Estoque, FIFO, P/C/E, inventario rotativo e historia do lote.",
-            "module_estoque",
+            "CAD",
+            "Cadastros",
+            "Relacionamentos, fornecedores, materiais e carga inicial de dados.",
+            "module_cadastros",
         ),
         (
-            "CHK",
-            "Checklists Operacionais",
-            "Entrada, saida, veiculo/EPI e checklist normalizado (modelo TSG).",
-            "module_checklists",
+            "COM",
+            "Comercial",
+            "Oportunidades, contratos, clientes, rotas e previsao de receita.",
+            "module_comercial",
         ),
         (
-            "TRN",
-            "Gestao de Materiais em Transito",
-            "Painel previsto x recebido, transportes ativos e notas fiscais.",
-            "module_transito",
-        ),
-        (
-            "MET",
-            "Metodologias e Interacao Operacional",
-            "Agenda, SAP Fiori, janelas, frota e cadastros operacionais.",
-            "module_metodologias",
-        ),
-        (
-            "KPI",
-            "Gestao Operacional e Indicadores",
-            "KPIs, metas, bom-dia operacional, avaliacao mensal e RO.",
-            "module_indicadores",
-        ),
-        (
-            "NF",
-            "NFS-e e Inputs",
-            "Gestao fiscal de servico e modelos de input para Neon.",
-            "module_suporte",
+            "CFG",
+            "Configuracoes",
+            "Parametros fiscais, certificados, series, inputs e administracao.",
+            "module_configuracoes",
         ),
     )
 
     def __init__(self):
         super().__init__()
         self.setObjectName("MainMenuPage")
+        self.tree: QTreeWidget | None = None
+        self.preview_title: QLabel | None = None
+        self.preview_subtitle: QLabel | None = None
+        self.preview_hint: QLabel | None = None
+        self.preview_open_button: QPushButton | None = None
         self._build_ui()
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(34, 30, 34, 30)
-        layout.setSpacing(22)
+        layout.setContentsMargins(22, 18, 22, 18)
+        layout.setSpacing(12)
 
         eyebrow = QLabel("EXPEDIRE ENTERPRISE")
         eyebrow.setObjectName("MenuEyebrow")
         title = QLabel("Menu Principal")
         title.setObjectName("MenuTitle")
-        subtitle = QLabel("Escolha uma area de trabalho para acessar as tarefas correspondentes.")
+        subtitle = QLabel("Navegue pelos modulos, grupos e telas em uma arvore compacta.")
         subtitle.setWordWrap(True)
         subtitle.setObjectName("MenuSubtitle")
         layout.addWidget(eyebrow)
         layout.addWidget(title)
         layout.addWidget(subtitle)
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        body = QHBoxLayout()
+        body.setSpacing(14)
 
-        content = QWidget()
-        content_layout = QVBoxLayout(content)
-        content_layout.setContentsMargins(0, 0, 12, 0)
-        content_layout.setSpacing(0)
+        self.tree = QTreeWidget()
+        self.tree.setObjectName("MainNavigationTree")
+        self.tree.setHeaderHidden(True)
+        self.tree.setRootIsDecorated(True)
+        self.tree.setAnimated(True)
+        self.tree.setIndentation(18)
+        self.tree.setMinimumWidth(300)
+        self.tree.setMaximumWidth(420)
+        self.tree.itemClicked.connect(self._on_tree_item_clicked)
+        self.tree.itemActivated.connect(self._on_tree_item_activated)
+        self.tree.itemSelectionChanged.connect(self._on_tree_selection_changed)
+        self._populate_tree()
 
-        grid = QGridLayout()
-        grid.setSpacing(18)
-        for index, (icon, title_text, description, route) in enumerate(self.MODULES):
-            card = MenuCard(
-                icon=icon,
-                title=title_text,
-                description=description,
-                route=route,
-            )
-            card.activated.connect(self.routeRequested.emit)
-            grid.addWidget(card, index // 2, index % 2)
-        content_layout.addLayout(grid)
-        content_layout.addStretch()
+        preview = QFrame()
+        preview.setObjectName("MenuPreviewPanel")
+        preview_layout = QVBoxLayout(preview)
+        preview_layout.setContentsMargins(22, 20, 22, 20)
+        preview_layout.setSpacing(8)
+        self.preview_title = QLabel("Modulos")
+        self.preview_title.setObjectName("MenuPreviewTitle")
+        self.preview_title.setWordWrap(True)
+        self.preview_subtitle = QLabel("Abra um grupo na arvore e selecione a tela desejada.")
+        self.preview_subtitle.setObjectName("MenuPreviewSubtitle")
+        self.preview_subtitle.setWordWrap(True)
+        self.preview_hint = QLabel("Duplo clique tambem abre itens de navegacao.")
+        self.preview_hint.setObjectName("MenuPreviewHint")
+        self.preview_hint.setWordWrap(True)
+        self.preview_open_button = QPushButton("Abrir")
+        self.preview_open_button.setObjectName("PrimaryButton")
+        self.preview_open_button.setMinimumHeight(34)
+        self.preview_open_button.clicked.connect(self._open_current_item)
+        self.preview_open_button.setEnabled(False)
+        preview_layout.addWidget(self.preview_title)
+        preview_layout.addWidget(self.preview_subtitle)
+        preview_layout.addSpacing(8)
+        preview_layout.addWidget(self.preview_hint)
+        preview_layout.addWidget(self.preview_open_button, alignment=Qt.AlignmentFlag.AlignLeft)
+        preview_layout.addStretch()
 
-        scroll.setWidget(content)
-        layout.addWidget(scroll, 1)
+        body.addWidget(self.tree, 0)
+        body.addWidget(preview, 1)
+        layout.addLayout(body, 1)
+
+    def _populate_tree(self):
+        if self.tree is None:
+            return
+
+        from app.ui.windows.amb_module_menus import amb_module_pages
+
+        self.tree.clear()
+        root = QTreeWidgetItem(["Modulos"])
+        root.setData(0, Qt.ItemDataRole.UserRole, None)
+        root.setData(0, Qt.ItemDataRole.UserRole + 1, {})
+        root.setData(0, Qt.ItemDataRole.UserRole + 2, "Todas as areas de trabalho do Expedire.")
+        self.tree.addTopLevelItem(root)
+
+        module_map = {route: (icon, title, description) for icon, title, description, route in self.MODULES}
+        for route_key, (title, subtitle, options) in amb_module_pages().items():
+            icon, _title, description = module_map.get(route_key, ("MOD", title, subtitle))
+            module_item = QTreeWidgetItem([f"{icon}  {title}"])
+            module_item.setData(0, Qt.ItemDataRole.UserRole, route_key)
+            module_item.setData(0, Qt.ItemDataRole.UserRole + 1, {})
+            module_item.setData(0, Qt.ItemDataRole.UserRole + 2, description or subtitle)
+            root.addChild(module_item)
+
+            for topic, topic_options in self._group_options_by_topic(options):
+                topic_item = QTreeWidgetItem([topic])
+                topic_item.setData(0, Qt.ItemDataRole.UserRole, None)
+                topic_item.setData(0, Qt.ItemDataRole.UserRole + 1, {})
+                topic_item.setData(
+                    0,
+                    Qt.ItemDataRole.UserRole + 2,
+                    f"{len(topic_options)} telas em {topic}.",
+                )
+                module_item.addChild(topic_item)
+
+                for option in topic_options:
+                    title_text = str(option.get("title") or "Sem titulo")
+                    option_item = QTreeWidgetItem([f"{option.get('icon', '')}  {title_text}".strip()])
+                    option_item.setData(0, Qt.ItemDataRole.UserRole, option.get("route"))
+                    option_item.setData(0, Qt.ItemDataRole.UserRole + 1, option.get("route_args") or {})
+                    option_item.setData(0, Qt.ItemDataRole.UserRole + 2, option.get("description") or "")
+                    topic_item.addChild(option_item)
+
+        root.setExpanded(True)
+        for index in range(root.childCount()):
+            root.child(index).setExpanded(index < 2)
+        self.tree.setCurrentItem(root)
+
+    def _group_options_by_topic(self, options: tuple[dict, ...]) -> list[tuple[str, list[dict]]]:
+        grouped: list[tuple[str, list[dict]]] = []
+        by_topic: dict[str, list[dict]] = {}
+        for option in options:
+            topic = str(option.get("topic") or "Geral")
+            if topic not in by_topic:
+                by_topic[topic] = []
+                grouped.append((topic, by_topic[topic]))
+            by_topic[topic].append(option)
+        return grouped
+
+    def _on_tree_item_clicked(self, item: QTreeWidgetItem, _column: int):
+        self._update_preview(item)
+        if item.childCount() == 0:
+            self._activate_item(item)
+
+    def _on_tree_selection_changed(self):
+        if self.tree is None:
+            return
+        item = self.tree.currentItem()
+        if item is not None:
+            self._update_preview(item)
+
+    def _on_tree_item_activated(self, item: QTreeWidgetItem, _column: int):
+        self._activate_item(item)
+
+    def _open_current_item(self):
+        if self.tree is None:
+            return
+        item = self.tree.currentItem()
+        if item is not None:
+            self._activate_item(item)
+
+    def _activate_item(self, item: QTreeWidgetItem):
+        route = item.data(0, Qt.ItemDataRole.UserRole)
+        if not route:
+            item.setExpanded(not item.isExpanded())
+            return
+        args = item.data(0, Qt.ItemDataRole.UserRole + 1)
+        self.routeRequested.emit(str(route), args if isinstance(args, dict) else {})
+
+    def _update_preview(self, item: QTreeWidgetItem):
+        if (
+            self.preview_title is None
+            or self.preview_subtitle is None
+            or self.preview_hint is None
+            or self.preview_open_button is None
+        ):
+            return
+        text = item.text(0)
+        route = item.data(0, Qt.ItemDataRole.UserRole)
+        description = item.data(0, Qt.ItemDataRole.UserRole + 2) or ""
+        self.preview_title.setText(text)
+        self.preview_subtitle.setText(str(description))
+        self.preview_hint.setText("Abra para ver a tabela ou tela correspondente." if route else "Expanda para ver os itens.")
+        self.preview_open_button.setEnabled(bool(route))
 
 
 class ModuleMenuPage(QWidget):
@@ -199,6 +309,35 @@ class ModuleMenuPage(QWidget):
         "issuer",
         "equipment",
         "inputs",
+        "erp_admin",
+        "erp_parties",
+        "erp_cost_centers",
+        "erp_chart_accounts",
+        "erp_contracts",
+        "erp_drivers",
+        "erp_vehicles",
+        "erp_routes",
+        "erp_trips",
+        "erp_trip_cte_links",
+        "erp_trip_document_links",
+        "erp_trip_readiness",
+        "erp_trip_from_cte",
+        "erp_maintenance",
+        "erp_payables",
+        "erp_receivables",
+        "erp_employees",
+        "erp_opportunities",
+        "erp_transport_docs",
+        "erp_cte_manual",
+        "erp_cte_batch",
+        "erp_cte_profiles",
+        "erp_cte_batches",
+        "erp_cte_linked_invoices",
+        "erp_cte_sync",
+        "erp_cte_sync_states",
+        "erp_fiscal_certificates",
+        "erp_fiscal_series",
+        "erp_fiscal_attempts",
     }
     PRIMARY_VIEW_IDS = {
         "home",
@@ -209,9 +348,6 @@ class ModuleMenuPage(QWidget):
         "eventos_lote",
         "transportes_terminal",
         "materiais_em_transito",
-        "motoristas",
-        "veiculos_unificados",
-        "transportadores",
         "equipamentos_manutencoes",
         "equipamentos_checklists_empilhadeiras",
         "sgq_certificacoes",
@@ -295,8 +431,6 @@ class ModuleMenuPage(QWidget):
         groups: list[tuple[str, list[dict]]] = []
         by_topic: dict[str, list[dict]] = {}
         for option in self.options:
-            if not self._is_primary_option(option):
-                continue
             topic = str(option.get("topic") or self._topic_for_option(option))
             if topic not in by_topic:
                 by_topic[topic] = []

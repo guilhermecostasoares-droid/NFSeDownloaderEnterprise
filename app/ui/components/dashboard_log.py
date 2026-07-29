@@ -94,19 +94,19 @@ class DashboardLog(QFrame):
 
     def info(self, message):
 
-        self._append("ℹ", "#3498DB", message)
+        self._append("ℹ", "#155E75", message)
 
     # =========================================================
 
     def success(self, message):
 
-        self._append("✔", "#27AE60", message)
+        self._append("✔", "#22C55E", message)
 
     # =========================================================
 
     def warning(self, message):
 
-        self._append("⚠", "#F39C12", message)
+        self._append("⚠", "#B45309", message)
 
     # =========================================================
 

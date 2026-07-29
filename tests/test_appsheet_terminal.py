@@ -44,7 +44,7 @@ class AppSheetManifestTests(unittest.TestCase):
         self.assertNotIn("terminal_listas", manifest.tables)
 
     def test_domains_cover_all_tables(self):
-        from app.services.appsheet.data_policy import is_hidden_infrastructure_table
+        from app.services.appsheet.data_policy import is_hidden_terminal_table
 
         manifest = AppSheetManifest.load()
         domain_tables = []
@@ -53,9 +53,22 @@ class AppSheetManifestTests(unittest.TestCase):
         visible = [
             table
             for table in manifest.tables.values()
-            if not is_hidden_infrastructure_table(table.name)
+            if not is_hidden_terminal_table(table.name)
         ]
         self.assertEqual(len(domain_tables), len(visible))
+
+    def test_unified_legacy_tables_are_manifest_only_not_domain_visible(self):
+        manifest = AppSheetManifest.load()
+        for table_name in ("Clientes", "Transportadores", "Motoristas", "Veiculos"):
+            self.assertIn(table_name, manifest.tables)
+
+        domain_table_names = {
+            table.name
+            for domain_id, _label in manifest.list_domains()
+            for table in manifest.tables_for_domain(domain_id)
+        }
+        for table_name in ("Clientes", "Transportadores", "Motoristas", "Veiculos"):
+            self.assertNotIn(table_name, domain_table_names)
 
     def test_agendamentos_has_crud(self):
         manifest = AppSheetManifest.load()

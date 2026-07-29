@@ -75,6 +75,19 @@ NEON_OPERATIONAL_TABLES = NEON_OPERATIONAL_TABLES | AMB_SHELL_TABLES | frozenset
 
 ACTIVE_TERMINAL_TABLES = CADASTRO_TABLES | NEON_OPERATIONAL_TABLES
 
+# Bases legadas ja unificadas no ERP. Continuam ativas para sync/lookups tecnicos
+# de transportes, SAP e estoque, mas nao devem aparecer como cadastros navegaveis.
+LEGACY_UNIFIED_TERMINAL_TABLES = frozenset(
+    {
+        "Clientes",
+        "Transportadores",
+        "Motoristas",
+        "Veiculos",
+        "Cavalos",
+        "Carretas",
+    }
+)
+
 # Tabelas de ligacao M:N: ativas no Neon, ocultas na navegacao/UI de listagem.
 HIDDEN_INFRASTRUCTURE_TABLES = frozenset(
     {
@@ -82,7 +95,7 @@ HIDDEN_INFRASTRUCTURE_TABLES = frozenset(
         "Notas Fiscais do Lote",
     }
 )
-HIDDEN_LEGACY_VIEW_TABLES = HIDDEN_INFRASTRUCTURE_TABLES
+HIDDEN_LEGACY_VIEW_TABLES = HIDDEN_INFRASTRUCTURE_TABLES | LEGACY_UNIFIED_TERMINAL_TABLES
 
 
 def is_active_terminal_table(table_name: str) -> bool:
@@ -91,6 +104,10 @@ def is_active_terminal_table(table_name: str) -> bool:
 
 def is_hidden_infrastructure_table(table_name: str) -> bool:
     return table_name in HIDDEN_INFRASTRUCTURE_TABLES
+
+
+def is_hidden_terminal_table(table_name: str) -> bool:
+    return table_name in HIDDEN_LEGACY_VIEW_TABLES
 
 
 def is_eliminated_terminal_table(table_name: str) -> bool:

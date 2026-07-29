@@ -1,6 +1,6 @@
 import gzip
 import unittest
-from datetime import date
+from datetime import UTC, date
 from unittest.mock import MagicMock
 from xml.etree import ElementTree as ET
 
@@ -115,15 +115,15 @@ class AdnSubmitDpsTest(unittest.TestCase):
         self.assertIn("Rejeicao", message)
 
     def test_signed_xml_has_no_namespace_prefixes(self):
+        import tempfile
+        from datetime import datetime, timedelta, timezone
+        from pathlib import Path
+
+        from app.services.dps_signer import sign_dps_xml
         from cryptography import x509
         from cryptography.hazmat.primitives import hashes, serialization
         from cryptography.hazmat.primitives.asymmetric import rsa
         from cryptography.x509.oid import NameOID
-        from datetime import datetime, timedelta, timezone
-        from pathlib import Path
-        import tempfile
-
-        from app.services.dps_signer import sign_dps_xml
 
         request = ServiceInvoiceIssueRequest(
             2, "2051949", "17469701006612", "16.02", "160201", 894.24, "1", "DESC"
@@ -143,8 +143,8 @@ class AdnSubmitDpsTest(unittest.TestCase):
             .issuer_name(issuer)
             .public_key(key.public_key())
             .serial_number(1)
-            .not_valid_before(datetime.now(timezone.utc) - timedelta(days=1))
-            .not_valid_after(datetime.now(timezone.utc) + timedelta(days=1))
+            .not_valid_before(datetime.now(UTC) - timedelta(days=1))
+            .not_valid_after(datetime.now(UTC) + timedelta(days=1))
             .sign(key, hashes.SHA256())
         )
         td = Path(tempfile.mkdtemp())

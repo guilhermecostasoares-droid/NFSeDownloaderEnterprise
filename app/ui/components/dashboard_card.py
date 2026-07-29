@@ -22,7 +22,7 @@ class DashboardCard(QFrame):
         title: str,
         value: str = "0",
         icon: str = "📄",
-        color: str = "#2E86DE",
+        color: str = "#155E75",
         footer: str = "",
         filter_data: dict | None = None,
     ):

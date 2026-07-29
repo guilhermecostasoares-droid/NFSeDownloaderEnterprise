@@ -100,7 +100,7 @@ class ManagementPage(QWidget):
         title_block.setSpacing(4)
         title = QLabel("Gestão de NFS-e")
         title.setObjectName("ManagementTitle")
-        title.setStyleSheet("font-size: 22px; font-weight: 700; color: #1a2332;")
+        title.setStyleSheet("font-size: 22px; font-weight: 700; color: #18212F;")
         subtitle = QLabel(
             "Base interna de controle — importe, filtre por status e intervalos, "
             "atualize pagamentos pela planilha de pendentes, baixe NFS-e, "
@@ -116,7 +116,7 @@ class ManagementPage(QWidget):
         self.count_badge.setObjectName("ManagementCountBadge")
         self.count_badge.setAlignment(Qt.AlignCenter)
         self.count_badge.setStyleSheet(
-            "background: #eef4fc; color: #2e86de; font-weight: 600; "
+            "background: #E0F2FE; color: #155E75; font-weight: 600; "
             "padding: 8px 16px; border-radius: 20px; min-width: 100px;"
         )
         header.addWidget(self.count_badge, 0, Qt.AlignTop)
@@ -304,7 +304,7 @@ class ManagementPage(QWidget):
         sort_bar = QHBoxLayout()
         sort_bar.setSpacing(8)
         sort_label = QLabel("Ordenar por")
-        sort_label.setStyleSheet("font-weight: 600; color: #243042;")
+        sort_label.setStyleSheet("font-weight: 600; color: #18212F;")
         self.sort_column_combo = QComboBox()
         self.sort_column_combo.setMinimumHeight(34)
         for column_index, label in SORT_OPTIONS:
@@ -344,7 +344,7 @@ class ManagementPage(QWidget):
         log_header = QHBoxLayout()
         log_header.setSpacing(8)
         log_title = QLabel("Log de operações")
-        log_title.setStyleSheet("font-weight: 600; color: #243042; font-size: 12px;")
+        log_title.setStyleSheet("font-weight: 600; color: #18212F; font-size: 12px;")
         self.clear_log_button = QPushButton("Limpar")
         self.clear_log_button.setMaximumWidth(80)
         self.clear_log_button.setMinimumHeight(28)
@@ -465,7 +465,7 @@ class ManagementPage(QWidget):
     @staticmethod
     def _filter_label(text):
         label = QLabel(text)
-        label.setStyleSheet("font-weight: 600; color: #243042;")
+        label.setStyleSheet("font-weight: 600; color: #18212F;")
         return label
 
     @staticmethod
@@ -899,7 +899,7 @@ class ManagementPage(QWidget):
                     f"{stats.get('fields_updated', 0)} registro(s) atualizado(s) com dados SAP.\n"
                     f"{stats.get('already_completed', 0)} já estavam concluídos (sem alteração).\n"
                     f"{stats.get('not_found', 0)} NF cliente não encontrada(s) no banco.\n"
-                    f"{stats.get('tomador_not_found', 0)} centro(s) sem tomador cadastrado.\n"
+                    f"{stats.get('tomador_not_found', 0)} centro(s) sem relacionamento cadastrado.\n"
                     f"{stats.get('skipped_without_nfse', 0)} linha(s) sem NFSe (somente campos).\n\n"
                     "A tabela foi atualizada. Verifique Tomador, Valor e Data NF."
                 ),

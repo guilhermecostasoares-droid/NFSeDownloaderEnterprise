@@ -111,7 +111,7 @@ class DataTable(QTableWidget):
                     item.setBackground(QBrush(color))
                     # Contraste simples
                     item.setForeground(
-                        QBrush(QColor("#0f172a") if color.lightness() > 160 else QColor("#f8fafc"))
+                        QBrush(QColor("#18212F") if color.lightness() > 160 else QColor("#F7FAFC"))
                     )
 
             if column == 0 and record_id is not None:
@@ -186,7 +186,7 @@ class DataTable(QTableWidget):
                         if isinstance(color, QColor):
                             item.setBackground(QBrush(color))
                             item.setForeground(
-                                QBrush(QColor("#0f172a") if color.lightness() > 160 else QColor("#f8fafc"))
+                                QBrush(QColor("#18212F") if color.lightness() > 160 else QColor("#F7FAFC"))
                             )
                     if column == 0 and record_id is not None:
                         item.setData(RECORD_ID_ROLE, record_id)

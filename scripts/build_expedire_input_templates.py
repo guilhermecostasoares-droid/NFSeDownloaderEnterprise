@@ -16,8 +16,8 @@ if str(ROOT) not in sys.path:
 from app.services.appsheet.lotes_operacionais import TIPOS_ANOMALIA  # noqa: E402
 from app.services.expedire_input_service import (  # noqa: E402
     INPUT_SPECS,
-    InputTemplateSpec,
     TEMPLATE_DIR,
+    InputTemplateSpec,
 )
 
 DELIVERY_DIR = ROOT / "outputs" / "input_templates"

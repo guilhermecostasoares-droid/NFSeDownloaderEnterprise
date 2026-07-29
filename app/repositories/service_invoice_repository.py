@@ -17,10 +17,12 @@ from app.services.management_status_filter import append_status_filter
 
 
 class ServiceInvoiceRepository(BaseRepository):
+    scoped = True
+
     """Repositório da gestão interna de NFS-e."""
 
-    def __init__(self, db, sync_service=None, audit_service=None):
-        super().__init__(db)
+    def __init__(self, db, sync_service=None, audit_service=None, tenant_context=None):
+        super().__init__(db, tenant_context=tenant_context)
         self.table_name = "service_invoices"
         self.model = ServiceInvoiceRecord
         self.sync_service = sync_service
@@ -33,8 +35,10 @@ class ServiceInvoiceRepository(BaseRepository):
             FROM service_invoices
             WHERE customer_invoice = ?
               AND transport_code = ?
+              AND company_id = ?
+              AND branch_id = ?
             """,
-            (customer_invoice, transport_code or ""),
+            (customer_invoice, transport_code or "", *self.scope_values()),
         )
         return dict(rows[0]) if rows else None
 
@@ -44,8 +48,10 @@ class ServiceInvoiceRepository(BaseRepository):
             SELECT *
             FROM service_invoices
             WHERE id = ?
+              AND company_id = ?
+              AND branch_id = ?
             """,
-            (record_id,),
+            (record_id, *self.scope_values()),
         )
         return dict(rows[0]) if rows else None
 
@@ -84,10 +90,12 @@ class ServiceInvoiceRepository(BaseRepository):
                 source_file,
                 issue_status,
                 created_at,
-                updated_at
+                updated_at,
+                company_id,
+                branch_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pendente', ?, ?)
-            ON CONFLICT(customer_invoice, transport_code)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pendente', ?, ?, ?, ?)
+            ON CONFLICT(company_id, branch_id, customer_invoice, transport_code)
             DO UPDATE SET
                 customer_document = excluded.customer_document,
                 municipal_service = excluded.municipal_service,
@@ -110,6 +118,8 @@ class ServiceInvoiceRepository(BaseRepository):
                 source_file,
                 now,
                 now,
+                self.company_id,
+                self.branch_id,
             ),
         )
         self._queue_sync_by_key(request.customer_invoice, request.transport_code)
@@ -267,6 +277,8 @@ class ServiceInvoiceRepository(BaseRepository):
                 record.get("source_kind", "Descarga/Entrada"),
                 now,
                 now,
+                self.company_id,
+                self.branch_id,
                 ISSUE_EMITTED_VALUE,
             )
             for record in records
@@ -315,10 +327,12 @@ class ServiceInvoiceRepository(BaseRepository):
                 issue_status = ?,
                 updated_at = ?
             WHERE source_kind = 'Descarga/Entrada'
+              AND company_id = ?
+              AND branch_id = ?
               AND COALESCE(service_value, 0) <= 0
               AND NULLIF(TRIM(nfse_number), '') IS NULL
             """,
-            (ISSUE_NO_SAP_COST_VALUE, now),
+            (ISSUE_NO_SAP_COST_VALUE, now, *self.scope_values()),
         )
         self.db.connection.commit()
         changed = cursor.rowcount
@@ -343,9 +357,11 @@ class ServiceInvoiceRepository(BaseRepository):
             UPDATE service_invoices
             SET issue_status = ?, updated_at = ?
             WHERE NULLIF(TRIM(nfse_number), '') IS NOT NULL
+              AND company_id = ?
+              AND branch_id = ?
               AND issue_status != ?
             """,
-            (ISSUE_EMITTED_VALUE, now, ISSUE_EMITTED_VALUE),
+            (ISSUE_EMITTED_VALUE, now, *self.scope_values(), ISSUE_EMITTED_VALUE),
         )
         total += cursor.rowcount
         cursor.execute(
@@ -353,10 +369,12 @@ class ServiceInvoiceRepository(BaseRepository):
             UPDATE service_invoices
             SET issue_status = ?, updated_at = ?
             WHERE NULLIF(TRIM(nfse_number), '') IS NULL
+              AND company_id = ?
+              AND branch_id = ?
               AND COALESCE(service_value, 0) > 0
               AND issue_status != ?
             """,
-            (ISSUE_PENDING_VALUE, now, ISSUE_PENDING_VALUE),
+            (ISSUE_PENDING_VALUE, now, *self.scope_values(), ISSUE_PENDING_VALUE),
         )
         total += cursor.rowcount
         cursor.execute(
@@ -364,10 +382,12 @@ class ServiceInvoiceRepository(BaseRepository):
             UPDATE service_invoices
             SET issue_status = ?, updated_at = ?
             WHERE NULLIF(TRIM(nfse_number), '') IS NULL
+              AND company_id = ?
+              AND branch_id = ?
               AND COALESCE(service_value, 0) <= 0
               AND issue_status != ?
             """,
-            (ISSUE_NO_SAP_COST_VALUE, now, ISSUE_NO_SAP_COST_VALUE),
+            (ISSUE_NO_SAP_COST_VALUE, now, *self.scope_values(), ISSUE_NO_SAP_COST_VALUE),
         )
         total += cursor.rowcount
         self.db.connection.commit()
@@ -398,8 +418,10 @@ class ServiceInvoiceRepository(BaseRepository):
                 DELETE FROM service_invoices
                 WHERE customer_invoice = ?
                   AND transport_code = ?
+                  AND company_id = ?
+                  AND branch_id = ?
                 """,
-                (customer_invoice, transport_code or ""),
+                (customer_invoice, transport_code or "", *self.scope_values()),
             )
             deleted += cursor.rowcount
             if cursor.rowcount:
@@ -430,8 +452,10 @@ class ServiceInvoiceRepository(BaseRepository):
             SELECT *
             FROM service_invoices
             WHERE customer_invoice IN ({", ".join("?" for _ in invoices)})
+              AND company_id = ?
+              AND branch_id = ?
             """,
-            tuple(invoices),
+            (*invoices, *self.scope_values()),
         )
         for row in rows_to_delete:
             self._queue_delete_by_key(row["customer_invoice"], row["transport_code"], flush=False)
@@ -443,8 +467,10 @@ class ServiceInvoiceRepository(BaseRepository):
                 f"""
                 DELETE FROM service_invoices
                 WHERE customer_invoice IN ({placeholders})
+                  AND company_id = ?
+                  AND branch_id = ?
                 """,
-                chunk,
+                (*chunk, *self.scope_values()),
             )
             deleted += cursor.rowcount
         self.db.connection.commit()
@@ -470,10 +496,12 @@ class ServiceInvoiceRepository(BaseRepository):
                 issue_status,
                 source_kind,
                 created_at,
-                updated_at
+                updated_at,
+                company_id,
+                branch_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(customer_invoice, transport_code)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(company_id, branch_id, customer_invoice, transport_code)
             DO UPDATE SET
                 source_row = COALESCE(excluded.source_row, source_row),
                 source_file = COALESCE(NULLIF(excluded.source_file, ''), source_file),
@@ -533,10 +561,12 @@ class ServiceInvoiceRepository(BaseRepository):
                 upload_status,
                 payment_status,
                 created_at,
-                updated_at
+                updated_at,
+                company_id,
+                branch_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(customer_invoice, transport_code)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(company_id, branch_id, customer_invoice, transport_code)
             DO UPDATE SET
                 customer_document = COALESCE(NULLIF(excluded.customer_document, ''), customer_document),
                 municipal_service = COALESCE(NULLIF(excluded.municipal_service, ''), municipal_service),
@@ -647,6 +677,8 @@ class ServiceInvoiceRepository(BaseRepository):
             payment_status,
             now,
             now,
+            self.company_id,
+            self.branch_id,
         )
 
     def update_issue_result(self, request, result):
@@ -670,6 +702,8 @@ class ServiceInvoiceRepository(BaseRepository):
                 updated_at = ?
             WHERE customer_invoice = ?
               AND transport_code = ?
+              AND company_id = ?
+              AND branch_id = ?
             """,
             (
                 nfse_number,
@@ -680,6 +714,7 @@ class ServiceInvoiceRepository(BaseRepository):
                 now,
                 request.customer_invoice,
                 request.transport_code,
+                *self.scope_values(),
             ),
         )
         self._queue_sync_by_key(request.customer_invoice, request.transport_code)
@@ -699,8 +734,14 @@ class ServiceInvoiceRepository(BaseRepository):
         before_rows = [
             dict(row)
             for row in self.query(
-                "SELECT * FROM service_invoices WHERE customer_invoice = ?",
-                (customer_invoice,),
+                """
+                SELECT *
+                FROM service_invoices
+                WHERE customer_invoice = ?
+                  AND company_id = ?
+                  AND branch_id = ?
+                """,
+                (customer_invoice, *self.scope_values()),
             )
         ]
         self.execute(
@@ -714,6 +755,8 @@ class ServiceInvoiceRepository(BaseRepository):
                 upload_status = COALESCE(NULLIF(?, ''), upload_status),
                 updated_at = ?
             WHERE customer_invoice = ?
+              AND company_id = ?
+              AND branch_id = ?
             """,
             (
                 result.get("number", ""),
@@ -723,14 +766,21 @@ class ServiceInvoiceRepository(BaseRepository):
                 result.get("upload_status", ""),
                 now,
                 customer_invoice,
+                *self.scope_values(),
             ),
         )
         self._queue_sync_by_invoice(customer_invoice)
         after_rows = [
             dict(row)
             for row in self.query(
-                "SELECT * FROM service_invoices WHERE customer_invoice = ?",
-                (customer_invoice,),
+                """
+                SELECT *
+                FROM service_invoices
+                WHERE customer_invoice = ?
+                  AND company_id = ?
+                  AND branch_id = ?
+                """,
+                (customer_invoice, *self.scope_values()),
             )
         ]
         self._audit(
@@ -755,8 +805,10 @@ class ServiceInvoiceRepository(BaseRepository):
                     issue_details = ?,
                     updated_at = ?
                 WHERE id = ?
+                  AND company_id = ?
+                  AND branch_id = ?
                 """,
-                (upload_status, details, now, record_id),
+                (upload_status, details, now, record_id, *self.scope_values()),
             )
             self._queue_sync_by_id(record_id)
             self._audit(
@@ -774,8 +826,10 @@ class ServiceInvoiceRepository(BaseRepository):
                 upload_status = ?,
                 updated_at = ?
             WHERE id = ?
+              AND company_id = ?
+              AND branch_id = ?
             """,
-            (upload_status, now, record_id),
+            (upload_status, now, record_id, *self.scope_values()),
         )
         self._queue_sync_by_id(record_id)
         self._audit(
@@ -829,11 +883,14 @@ class ServiceInvoiceRepository(BaseRepository):
         assignments.append("updated_at = ?")
         parameters.append(datetime.now().isoformat(timespec="seconds"))
         parameters.append(record_id)
+        parameters.extend(self.scope_values())
         self.execute(
             f"""
             UPDATE service_invoices
             SET {", ".join(assignments)}
             WHERE id = ?
+              AND company_id = ?
+              AND branch_id = ?
             """,
             tuple(parameters),
         )
@@ -863,8 +920,10 @@ class ServiceInvoiceRepository(BaseRepository):
                 UPDATE service_invoices
                 SET payment_status = 'Pendente', updated_at = ?
                 WHERE CAST(NULLIF(TRIM(nfse_number), '') AS INTEGER) IN ({placeholders})
+                  AND company_id = ?
+                  AND branch_id = ?
                 """,
-                (now, *sorted(pending_set, key=int)),
+                (now, *sorted(pending_set, key=int), *self.scope_values()),
             )
             self.execute(
                 f"""
@@ -872,8 +931,10 @@ class ServiceInvoiceRepository(BaseRepository):
                 SET payment_status = 'Pago', updated_at = ?
                 WHERE NULLIF(TRIM(nfse_number), '') IS NOT NULL
                   AND CAST(NULLIF(TRIM(nfse_number), '') AS INTEGER) NOT IN ({placeholders})
+                  AND company_id = ?
+                  AND branch_id = ?
                 """,
-                (now, *sorted(pending_set, key=int)),
+                (now, *sorted(pending_set, key=int), *self.scope_values()),
             )
         else:
             self.execute(
@@ -881,8 +942,10 @@ class ServiceInvoiceRepository(BaseRepository):
                 UPDATE service_invoices
                 SET payment_status = 'Pago', updated_at = ?
                 WHERE NULLIF(TRIM(nfse_number), '') IS NOT NULL
+                  AND company_id = ?
+                  AND branch_id = ?
                 """,
-                (now,),
+                (now, *self.scope_values()),
             )
 
         rows = self.query(
@@ -909,7 +972,11 @@ class ServiceInvoiceRepository(BaseRepository):
                     END
                 ) AS without_nfse_count
             FROM service_invoices
+            WHERE company_id = ?
+              AND branch_id = ?
             """
+            ,
+            self.scope_values(),
         )[0]
         self._queue_all_sync(flush=False)
         self._flush_sync_best_effort()
@@ -957,16 +1024,12 @@ class ServiceInvoiceRepository(BaseRepository):
             customer_document = ""
             center = payload["center"]
             if center:
-                recipient = (
-                    recipient_repository.find_by_code(center)
-                    if recipient_repository is not None
-                    else None
-                )
-                if recipient is None:
+                relationship = self._find_relationship_by_code(recipient_repository, center)
+                if relationship is None:
                     tomador_not_found += 1
                 else:
-                    customer_name = recipient.name
-                    customer_document = recipient.document
+                    customer_name = self._relationship_value(relationship, "name")
+                    customer_document = self._relationship_value(relationship, "document")
 
             for record in matches:
                 before = self._row_by_id(record.id)
@@ -1024,6 +1087,8 @@ class ServiceInvoiceRepository(BaseRepository):
                         END,
                         updated_at = ?
                     WHERE id = ?
+                      AND company_id = ?
+                      AND branch_id = ?
                     """,
                     (
                         payload["customer_invoice_issue_date"],
@@ -1048,6 +1113,7 @@ class ServiceInvoiceRepository(BaseRepository):
                         ISSUE_NO_SAP_COST_VALUE,
                         now,
                         record.id,
+                        *self.scope_values(),
                     ),
                 )
                 updated += 1
@@ -1087,6 +1153,22 @@ class ServiceInvoiceRepository(BaseRepository):
                 metadata=summary,
             )
         return summary
+
+    @staticmethod
+    def _find_relationship_by_code(repository, code: str):
+        if repository is None:
+            return None
+        if hasattr(repository, "find_by_code"):
+            return repository.find_by_code(code)
+        if hasattr(repository, "find_by_field"):
+            return repository.find_by_field("erp_parties", "code", str(code or "").strip().upper())
+        return None
+
+    @staticmethod
+    def _relationship_value(relationship, field: str) -> str:
+        if isinstance(relationship, dict):
+            return str(relationship.get(field) or "").strip()
+        return str(getattr(relationship, field, "") or "").strip()
 
     @staticmethod
     def _sap_row_payload(row):
@@ -1214,9 +1296,11 @@ class ServiceInvoiceRepository(BaseRepository):
             WHERE customer_invoice = ?
               AND transport_code = ?
               AND id != ?
+              AND company_id = ?
+              AND branch_id = ?
             LIMIT 1
             """,
-            (record.customer_invoice, sap_transport, record.id),
+            (record.customer_invoice, sap_transport, record.id, *self.scope_values()),
         )
         return bool(rows)
 
@@ -1250,8 +1334,10 @@ class ServiceInvoiceRepository(BaseRepository):
             SELECT *
             FROM service_invoices
             WHERE CAST(NULLIF(TRIM(customer_invoice), '') AS INTEGER) = ?
+              AND company_id = ?
+              AND branch_id = ?
             """,
-            (int(customer_invoice),),
+            (int(customer_invoice), *self.scope_values()),
         )
         return [ServiceInvoiceRecord.from_row(row) for row in rows]
 
@@ -1289,7 +1375,11 @@ class ServiceInvoiceRepository(BaseRepository):
                 ), 0) AS updated_today,
                 {status_select}
             FROM service_invoices
+            WHERE company_id = ?
+              AND branch_id = ?
             """
+            ,
+            self.scope_values(),
         )[0]
 
         by_status = {
@@ -1308,12 +1398,15 @@ class ServiceInvoiceRepository(BaseRepository):
                     TRIM(model) AS model,
                     COUNT(*) AS count
                 FROM service_invoices
+                WHERE company_id = ?
+                  AND branch_id = ?
                 GROUP BY TRIM(model)
                 ORDER BY count DESC,
                     CASE WHEN NULLIF(TRIM(model), '') IS NULL THEN 1 ELSE 0 END,
                     model ASC
                 LIMIT 8
-                """
+                """,
+                self.scope_values(),
             )
         ]
 
@@ -1328,11 +1421,14 @@ class ServiceInvoiceRepository(BaseRepository):
                     TRIM(management_group) AS management_group,
                     COUNT(*) AS count
                 FROM service_invoices
+                WHERE company_id = ?
+                  AND branch_id = ?
                 GROUP BY TRIM(management_group)
                 HAVING NULLIF(TRIM(management_group), '') IS NOT NULL
                 ORDER BY count DESC, management_group ASC
                 LIMIT 6
-                """
+                """,
+                self.scope_values(),
             )
         ]
 
@@ -1349,10 +1445,12 @@ class ServiceInvoiceRepository(BaseRepository):
             """
             SELECT *
             FROM service_invoices
+            WHERE company_id = ?
+              AND branch_id = ?
             ORDER BY id DESC
             LIMIT ?
             """,
-            (limit,),
+            (*self.scope_values(), limit),
         )
         return [ServiceInvoiceRecord.from_row(row) for row in rows]
 
@@ -1360,6 +1458,7 @@ class ServiceInvoiceRepository(BaseRepository):
         filters = filters or {}
         where = []
         parameters = []
+        self.append_scope(where, parameters)
 
         search_terms = filters.get("search_terms")
         if search_terms is None:
@@ -1401,8 +1500,7 @@ class ServiceInvoiceRepository(BaseRepository):
             SELECT *
             FROM service_invoices
         """
-        if where:
-            sql += "\nWHERE " + "\n  AND ".join(where)
+        sql += "\nWHERE " + "\n  AND ".join(where)
         sql += "\nORDER BY id DESC\nLIMIT ?"
         parameters.append(limit)
         rows = self.query(sql, tuple(parameters))
@@ -1414,18 +1512,22 @@ class ServiceInvoiceRepository(BaseRepository):
             """
             SELECT *
             FROM service_invoices
-            WHERE customer_invoice LIKE ?
-               OR nfse_number LIKE ?
-               OR nfse_access_key LIKE ?
-               OR transport_code LIKE ?
-               OR customer_document LIKE ?
-               OR vehicle_plate LIKE ?
-               OR management_group LIKE ?
-               OR management_tag LIKE ?
+            WHERE company_id = ?
+              AND branch_id = ?
+              AND (
+                   customer_invoice LIKE ?
+                OR nfse_number LIKE ?
+                OR nfse_access_key LIKE ?
+                OR transport_code LIKE ?
+                OR customer_document LIKE ?
+                OR vehicle_plate LIKE ?
+                OR management_group LIKE ?
+                OR management_tag LIKE ?
+              )
             ORDER BY id DESC
             LIMIT ?
             """,
-            (term, term, term, term, term, term, term, term, limit),
+            (*self.scope_values(), term, term, term, term, term, term, term, term, limit),
         )
         return [ServiceInvoiceRecord.from_row(row) for row in rows]
 
@@ -1494,8 +1596,10 @@ class ServiceInvoiceRepository(BaseRepository):
                 SELECT id
                 FROM service_invoices
                 WHERE customer_invoice = ?
+                  AND company_id = ?
+                  AND branch_id = ?
                 """,
-                (customer_invoice,),
+                (customer_invoice, *self.scope_values()),
             )
             self.sync_service.enqueue_records_by_ids([row["id"] for row in rows])
             if flush:

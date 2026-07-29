@@ -15,16 +15,27 @@ from psycopg import sql
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from app.core.environment import database_dsn
+from app.core.tenant_context import DEFAULT_BRANCH_ID, DEFAULT_COMPANY_ID
 from app.repositories.appsheet_cache_repository import AppSheetCacheRepository
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 class PostgresAppSheetCacheRepository:
-    def __init__(self, dsn: str | None = None):
+    def __init__(
+        self,
+        dsn: str | None = None,
+        *,
+        company_id: str = DEFAULT_COMPANY_ID,
+        branch_id: str = DEFAULT_BRANCH_ID,
+    ):
         self.dsn = dsn or self._postgres_dsn()
+        self.company_id = str(company_id or DEFAULT_COMPANY_ID)
+        self.branch_id = str(branch_id or DEFAULT_BRANCH_ID)
         self._table_catalog: dict[str, str] = {}
         self._column_catalog: dict[str, dict[str, str]] = {}
+        self._physical_column_cache: dict[str, set[str]] = {}
         self._query_connection = None
         self._query_lock = threading.Lock()
 
@@ -50,8 +61,12 @@ class PostgresAppSheetCacheRepository:
                         'ok' AS status,
                         '' AS message
                     FROM {}
+                    {}
                     """
-                ).format(sql.Identifier(target_table)),
+                ).format(
+                    sql.Identifier(target_table),
+                    self._scope_where_sql(target_table, prefix="WHERE"),
+                ),
                 (table_name,),
             )
             if rows:
@@ -68,8 +83,10 @@ class PostgresAppSheetCacheRepository:
             SELECT table_name, synced_at, row_count, status, message
             FROM appsheet_cache_meta
             WHERE table_name = %s
+              AND company_id = %s
+              AND branch_id = %s
             """,
-            (table_name,),
+            (table_name, self.company_id, self.branch_id),
         )
         if not rows:
             return None
@@ -95,6 +112,13 @@ class PostgresAppSheetCacheRepository:
                 sql.Identifier(target_table)
             )
             params: list[Any] = []
+            scope_clause, scope_params = self._scope_clause(target_table)
+            if scope_clause is not None:
+                query = sql.SQL("SELECT raw_payload AS payload FROM {} WHERE {} ORDER BY source_row_key").format(
+                    sql.Identifier(target_table),
+                    scope_clause,
+                )
+                params.extend(scope_params)
             if limit is not None:
                 query += sql.SQL(" LIMIT %s")
                 params.append(int(limit))
@@ -214,6 +238,10 @@ class PostgresAppSheetCacheRepository:
         query = sql.SQL("SELECT raw_payload AS payload FROM {}").format(
             sql.Identifier(target_table)
         )
+        scope_clause, scope_params = self._scope_clause(target_table)
+        if scope_clause is not None:
+            where_parts.insert(0, scope_clause)
+            params = [*scope_params, *params]
         if where_parts:
             query += sql.SQL(" WHERE ") + sql.SQL(" AND ").join(where_parts)
         query += sql.SQL(" ORDER BY materialized_at DESC NULLS LAST, source_row_key")
@@ -600,11 +628,16 @@ class PostgresAppSheetCacheRepository:
             return []
 
         if target_table := self._target_table(table_name):
+            where_parts: list[Any] = [sql.SQL("source_row_key = ANY(%s)")]
+            params: list[Any] = [row_keys]
+            scope_clause, scope_params = self._scope_clause(target_table)
+            if scope_clause is not None:
+                where_parts.insert(0, scope_clause)
+                params = [*scope_params, *params]
             query = sql.SQL(
                 "SELECT raw_payload AS payload FROM {} "
-                "WHERE source_row_key = ANY(%s) ORDER BY source_row_key"
-            ).format(sql.Identifier(target_table))
-            params: list[Any] = [row_keys]
+                "WHERE {} ORDER BY source_row_key"
+            ).format(sql.Identifier(target_table), sql.SQL(" AND ").join(where_parts))
             if limit is not None:
                 query += sql.SQL(" LIMIT %s")
                 params.append(int(limit))
@@ -705,12 +738,21 @@ class PostgresAppSheetCacheRepository:
         if not where_parts:
             return []
 
+        scope_clause, scope_params = self._scope_clause(target_table)
+        if scope_clause is not None:
+            where_sql = sql.SQL("{} AND ({})").format(
+                scope_clause,
+                sql.SQL(" OR ").join(where_parts),
+            )
+            params = [*scope_params, *params]
+        else:
+            where_sql = sql.SQL(" OR ").join(where_parts)
         query = sql.SQL(
             "SELECT raw_payload AS payload FROM {} WHERE {} "
             "ORDER BY materialized_at DESC NULLS LAST, source_row_key"
         ).format(
             sql.Identifier(target_table),
-            sql.SQL(" OR ").join(where_parts),
+            where_sql,
         )
         if limit is not None:
             query += sql.SQL(" LIMIT %s")
@@ -727,7 +769,7 @@ class PostgresAppSheetCacheRepository:
         match: str,
     ) -> list[dict[str, Any]]:
         where_parts: list[str] = []
-        params: list[Any] = [table_name]
+        params: list[Any] = [table_name, self.company_id, self.branch_id]
         lower_needles = [needle.casefold() for needle in needles]
         for source in source_columns:
             if match == "contains":
@@ -739,7 +781,7 @@ class PostgresAppSheetCacheRepository:
                 params.extend([source, lower_needles])
         query = (
             "SELECT payload FROM appsheet_cache_rows "
-            f"WHERE table_name = %s AND ({' OR '.join(where_parts)}) "
+            f"WHERE table_name = %s AND company_id = %s AND branch_id = %s AND ({' OR '.join(where_parts)}) "
             "ORDER BY row_key"
         )
         if limit is not None:
@@ -753,10 +795,27 @@ class PostgresAppSheetCacheRepository:
             with conn.cursor() as cursor:
                 target_table = self._target_table(table_name, cursor=cursor)
                 if target_table:
-                    cursor.execute(
-                        sql.SQL("TRUNCATE {}").format(sql.Identifier(target_table))
-                    )
-                cursor.execute("DELETE FROM appsheet_cache_rows WHERE table_name = %s", (table_name,))
+                    physical_columns = self._physical_columns(cursor, target_table)
+                    if {"company_id", "branch_id"}.issubset(physical_columns):
+                        cursor.execute(
+                            sql.SQL(
+                                "DELETE FROM {} WHERE company_id = %s AND branch_id = %s"
+                            ).format(sql.Identifier(target_table)),
+                            (self.company_id, self.branch_id),
+                        )
+                    else:
+                        cursor.execute(
+                            sql.SQL("TRUNCATE {}").format(sql.Identifier(target_table))
+                        )
+                else:
+                    physical_columns = set()
+                cursor.execute(
+                    """
+                    DELETE FROM appsheet_cache_rows
+                    WHERE table_name = %s AND company_id = %s AND branch_id = %s
+                    """,
+                    (table_name, self.company_id, self.branch_id),
+                )
                 seen_keys: dict[str, int] = {}
                 for index, row in enumerate(rows):
                     row_key = self._row_key(row, index, table_name)
@@ -766,18 +825,27 @@ class PostgresAppSheetCacheRepository:
                         row_key = f"{row_key}#{repeat + 1}"
                     self._upsert_cache_row(cursor, table_name, row_key, row)
                     if target_table:
-                        self._upsert_terminal_row(cursor, table_name, target_table, row_key, row)
+                        self._upsert_terminal_row(
+                            cursor,
+                            table_name,
+                            target_table,
+                            row_key,
+                            row,
+                            physical_columns=physical_columns,
+                        )
                 cursor.execute(
                     """
-                    INSERT INTO appsheet_cache_meta(table_name, synced_at, row_count, status, message)
-                    VALUES (%s, %s, %s, 'ok', '')
-                    ON CONFLICT(table_name) DO UPDATE SET
+                    INSERT INTO appsheet_cache_meta(
+                        table_name, synced_at, row_count, status, message, company_id, branch_id
+                    )
+                    VALUES (%s, %s, %s, 'ok', '', %s, %s)
+                    ON CONFLICT(company_id, branch_id, table_name) DO UPDATE SET
                         synced_at = excluded.synced_at,
                         row_count = excluded.row_count,
                         status = excluded.status,
                         message = excluded.message
                     """,
-                    (table_name, synced_at, len(rows)),
+                    (table_name, synced_at, len(rows), self.company_id, self.branch_id),
                 )
                 if target_table:
                     self._update_table_catalog_count(
@@ -817,20 +885,26 @@ class PostgresAppSheetCacheRepository:
                             physical_columns=physical_columns,
                         )
                 cursor.execute(
-                    "SELECT COUNT(*) AS total FROM appsheet_cache_rows WHERE table_name = %s",
-                    (table_name,),
+                    """
+                    SELECT COUNT(*) AS total
+                    FROM appsheet_cache_rows
+                    WHERE table_name = %s AND company_id = %s AND branch_id = %s
+                    """,
+                    (table_name, self.company_id, self.branch_id),
                 )
                 total = int(cursor.fetchone()["total"])
                 cursor.execute(
                     """
-                    INSERT INTO appsheet_cache_meta(table_name, synced_at, row_count, status, message)
-                    VALUES (%s, %s, %s, 'ok', '')
-                    ON CONFLICT(table_name) DO UPDATE SET
+                    INSERT INTO appsheet_cache_meta(
+                        table_name, synced_at, row_count, status, message, company_id, branch_id
+                    )
+                    VALUES (%s, %s, %s, 'ok', '', %s, %s)
+                    ON CONFLICT(company_id, branch_id, table_name) DO UPDATE SET
                         synced_at = excluded.synced_at,
                         row_count = excluded.row_count,
                         status = 'ok'
                     """,
-                    (table_name, synced_at, total),
+                    (table_name, synced_at, total, self.company_id, self.branch_id),
                 )
                 if target_table:
                     self._update_table_catalog_count(cursor, table_name, target_table, total)
@@ -844,17 +918,37 @@ class PostgresAppSheetCacheRepository:
                 for index, key_row in enumerate(keys):
                     row_key = self._row_key(key_row, index, table_name)
                     cursor.execute(
-                        "DELETE FROM appsheet_cache_rows WHERE table_name = %s AND row_key = %s",
-                        (table_name, row_key),
+                        """
+                        DELETE FROM appsheet_cache_rows
+                        WHERE table_name = %s
+                          AND row_key = %s
+                          AND company_id = %s
+                          AND branch_id = %s
+                        """,
+                        (table_name, row_key, self.company_id, self.branch_id),
                     )
                     cache_deleted = cursor.rowcount
                     if target_table:
-                        cursor.execute(
-                            sql.SQL("DELETE FROM {} WHERE source_row_key = %s").format(
-                                sql.Identifier(target_table)
-                            ),
-                            (row_key,),
-                        )
+                        physical_columns = self._physical_columns(cursor, target_table)
+                        if {"company_id", "branch_id"}.issubset(physical_columns):
+                            cursor.execute(
+                                sql.SQL(
+                                    """
+                                    DELETE FROM {}
+                                    WHERE source_row_key = %s
+                                      AND company_id = %s
+                                      AND branch_id = %s
+                                    """
+                                ).format(sql.Identifier(target_table)),
+                                (row_key, self.company_id, self.branch_id),
+                            )
+                        else:
+                            cursor.execute(
+                                sql.SQL("DELETE FROM {} WHERE source_row_key = %s").format(
+                                    sql.Identifier(target_table)
+                                ),
+                                (row_key,),
+                            )
                         target_deleted = cursor.rowcount
                     else:
                         target_deleted = 0
@@ -868,17 +962,21 @@ class PostgresAppSheetCacheRepository:
                             key_row,
                         )
                 cursor.execute(
-                    "SELECT COUNT(*) AS total FROM appsheet_cache_rows WHERE table_name = %s",
-                    (table_name,),
+                    """
+                    SELECT COUNT(*) AS total
+                    FROM appsheet_cache_rows
+                    WHERE table_name = %s AND company_id = %s AND branch_id = %s
+                    """,
+                    (table_name, self.company_id, self.branch_id),
                 )
                 total = int(cursor.fetchone()["total"])
                 cursor.execute(
                     """
                     UPDATE appsheet_cache_meta
                     SET row_count = %s, synced_at = %s
-                    WHERE table_name = %s
+                    WHERE table_name = %s AND company_id = %s AND branch_id = %s
                     """,
-                    (total, self._now(), table_name),
+                    (total, self._now(), table_name, self.company_id, self.branch_id),
                 )
                 if target_table:
                     self._update_table_catalog_count(cursor, table_name, target_table, total)
@@ -889,9 +987,12 @@ class PostgresAppSheetCacheRepository:
             cursor.execute(
                 """
                 DELETE FROM appsheet_cache_rows
-                WHERE table_name = %s AND payload->>%s = %s
+                WHERE table_name = %s
+                  AND company_id = %s
+                  AND branch_id = %s
+                  AND payload->>%s = %s
                 """,
-                (table_name, column, value),
+                (table_name, self.company_id, self.branch_id, column, value),
             )
             if cursor.rowcount:
                 return
@@ -964,13 +1065,15 @@ class PostgresAppSheetCacheRepository:
             with conn.cursor() as cursor:
                 cursor.execute(
                     """
-                    INSERT INTO appsheet_cache_meta(table_name, synced_at, row_count, status, message)
-                    VALUES (%s, %s, 0, 'error', %s)
-                    ON CONFLICT(table_name) DO UPDATE SET
+                    INSERT INTO appsheet_cache_meta(
+                        table_name, synced_at, row_count, status, message, company_id, branch_id
+                    )
+                    VALUES (%s, %s, 0, 'error', %s, %s, %s)
+                    ON CONFLICT(company_id, branch_id, table_name) DO UPDATE SET
                         status = 'error',
                         message = excluded.message
                     """,
-                    (table_name, self._now(), message[:500]),
+                    (table_name, self._now(), message[:500], self.company_id, self.branch_id),
                 )
 
     def _query(self, query, parameters: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
@@ -1103,6 +1206,41 @@ class PostgresAppSheetCacheRepository:
         )
         return {str(row["column_name"]) for row in cursor.fetchall()}
 
+    def _table_columns(self, table_name: str) -> set[str]:
+        if table_name not in self._physical_column_cache:
+            rows = self._query(
+                """
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = current_schema()
+                  AND table_name = %s
+                """,
+                (table_name,),
+            )
+            self._physical_column_cache[table_name] = {
+                str(row["column_name"]) for row in rows
+            }
+        return self._physical_column_cache[table_name]
+
+    def _scope_clause(self, table_name: str) -> tuple[Any | None, list[Any]]:
+        columns = self._table_columns(table_name)
+        if {"company_id", "branch_id"}.issubset(columns):
+            return (
+                sql.SQL("company_id = %s AND branch_id = %s"),
+                [self.company_id, self.branch_id],
+            )
+        return None, []
+
+    def _scope_where_sql(self, table_name: str, *, prefix: str = "WHERE"):
+        columns = self._table_columns(table_name)
+        if {"company_id", "branch_id"}.issubset(columns):
+            return sql.SQL("{} company_id = {} AND branch_id = {}").format(
+                sql.SQL(prefix),
+                sql.Literal(self.company_id),
+                sql.Literal(self.branch_id),
+            )
+        return sql.SQL("")
+
     def _upsert_terminal_row(
         self,
         cursor,
@@ -1121,6 +1259,7 @@ class PostgresAppSheetCacheRepository:
             row,
             physical_columns=physical_columns,
         )
+        physical_columns = physical_columns or self._physical_columns(cursor, target_table)
         source_columns = [source for source in row if source in column_map]
         target_columns = [
             "source_table",
@@ -1129,6 +1268,11 @@ class PostgresAppSheetCacheRepository:
             *[column_map[source] for source in source_columns],
         ]
         values = [table_name, row_key, Jsonb(row), *[row.get(source) for source in source_columns]]
+        conflict_columns = ["source_row_key"]
+        if {"company_id", "branch_id"}.issubset(physical_columns):
+            target_columns = ["company_id", "branch_id", *target_columns]
+            values = [self.company_id, self.branch_id, *values]
+            conflict_columns = ["company_id", "branch_id", "source_row_key"]
         assignments = [
             sql.SQL("{} = EXCLUDED.{}").format(sql.Identifier("raw_payload"), sql.Identifier("raw_payload")),
             sql.SQL("{} = now()").format(sql.Identifier("materialized_at")),
@@ -1141,10 +1285,11 @@ class PostgresAppSheetCacheRepository:
             ],
         ]
         cursor.execute(
-            sql.SQL("INSERT INTO {} ({}) VALUES ({}) ON CONFLICT(source_row_key) DO UPDATE SET {}").format(
+            sql.SQL("INSERT INTO {} ({}) VALUES ({}) ON CONFLICT({}) DO UPDATE SET {}").format(
                 sql.Identifier(target_table),
                 sql.SQL(", ").join(sql.Identifier(column) for column in target_columns),
                 sql.SQL(", ").join(sql.Placeholder() for _ in values),
+                sql.SQL(", ").join(sql.Identifier(column) for column in conflict_columns),
                 sql.SQL(", ").join(assignments),
             ),
             values,
@@ -1181,16 +1326,17 @@ class PostgresAppSheetCacheRepository:
             return row
         return {key: value for key, value in row.items() if key in allowed}
 
-    @staticmethod
-    def _upsert_cache_row(cursor, table_name: str, row_key: str, row: dict[str, Any]) -> None:
+    def _upsert_cache_row(self, cursor, table_name: str, row_key: str, row: dict[str, Any]) -> None:
         cursor.execute(
             """
-            INSERT INTO appsheet_cache_rows(table_name, row_key, payload)
-            VALUES (%s, %s, %s)
-            ON CONFLICT(table_name, row_key) DO UPDATE SET
-                payload = excluded.payload
+            INSERT INTO appsheet_cache_rows(table_name, row_key, payload, company_id, branch_id)
+            VALUES (%s, %s, %s, %s, %s)
+            ON CONFLICT(company_id, branch_id, table_name, row_key) DO UPDATE SET
+                payload = excluded.payload,
+                company_id = excluded.company_id,
+                branch_id = excluded.branch_id
             """,
-            (table_name, row_key, Jsonb(row)),
+            (table_name, row_key, Jsonb(row), self.company_id, self.branch_id),
         )
 
     def _update_table_catalog_count(
@@ -1220,10 +1366,12 @@ class PostgresAppSheetCacheRepository:
             SELECT 1
             FROM appsheet_cache_meta
             WHERE table_name = %s
+              AND company_id = %s
+              AND branch_id = %s
               AND COALESCE(status, 'ok') = 'ok'
               AND COALESCE(row_count, 0) > 0
             """,
-            (table_name,),
+            (table_name, self.company_id, self.branch_id),
         )
         return bool(rows)
 
@@ -1236,9 +1384,9 @@ class PostgresAppSheetCacheRepository:
     ) -> list[dict[str, Any]]:
         query = (
             "SELECT payload FROM appsheet_cache_rows "
-            "WHERE table_name = %s ORDER BY row_key"
+            "WHERE table_name = %s AND company_id = %s AND branch_id = %s ORDER BY row_key"
         )
-        params: list[Any] = [table_name]
+        params: list[Any] = [table_name, self.company_id, self.branch_id]
         skip = max(0, int(offset or 0))
         if limit is not None:
             query += " LIMIT %s"
@@ -1257,9 +1405,9 @@ class PostgresAppSheetCacheRepository:
     ) -> list[dict[str, Any]]:
         query = (
             "SELECT payload FROM appsheet_cache_rows "
-            "WHERE table_name = %s AND payload::text ILIKE %s ORDER BY row_key"
+            "WHERE table_name = %s AND company_id = %s AND branch_id = %s AND payload::text ILIKE %s ORDER BY row_key"
         )
-        params: list[Any] = [table_name, f"%{search_text}%"]
+        params: list[Any] = [table_name, self.company_id, self.branch_id, f"%{search_text}%"]
         if limit is not None:
             query += " LIMIT %s"
             params.append(int(limit))
@@ -1274,9 +1422,9 @@ class PostgresAppSheetCacheRepository:
     ) -> list[dict[str, Any]]:
         query = (
             "SELECT payload FROM appsheet_cache_rows "
-            "WHERE table_name = %s AND row_key = ANY(%s) ORDER BY row_key"
+            "WHERE table_name = %s AND company_id = %s AND branch_id = %s AND row_key = ANY(%s) ORDER BY row_key"
         )
-        params: list[Any] = [table_name, row_keys]
+        params: list[Any] = [table_name, self.company_id, self.branch_id, row_keys]
         if limit is not None:
             query += " LIMIT %s"
             params.append(int(limit))
@@ -1322,15 +1470,4 @@ class PostgresAppSheetCacheRepository:
 
     @staticmethod
     def _postgres_dsn() -> str:
-        env_path = PROJECT_ROOT / ".env"
-        if env_path.exists():
-            for raw_line in env_path.read_text(encoding="utf-8").splitlines():
-                line = raw_line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                key, value = line.split("=", 1)
-                os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
-        dsn = os.environ.get("EXPEDIRE_POSTGRES_DSN", "").strip()
-        if not dsn:
-            raise RuntimeError("EXPEDIRE_POSTGRES_DSN nao configurado para backend postgres.")
-        return dsn
+        return database_dsn()

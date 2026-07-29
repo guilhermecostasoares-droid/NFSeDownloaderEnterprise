@@ -26,13 +26,13 @@ from app.services.appsheet.bi_dashboard_service import format_peso
 from app.ui.components.filter_multi_select import FilterMultiSelect
 
 STATUS_COLORS = (
-    "#1f8a4c",
-    "#f4c430",
+    "#155E75",
+    "#B45309",
     "#e74c3c",
-    "#166c3a",
-    "#3498db",
+    "#0F3F4F",
+    "#155E75",
     "#9b59b6",
-    "#e67e22",
+    "#B45309",
     "#1abc9c",
     "#7f8c8d",
 )
@@ -73,13 +73,13 @@ class BiDonutChart(QWidget):
 
         painter.setPen(Qt.NoPen)
         painter.setFont(QFont(self.font().family(), 11, QFont.Bold))
-        painter.setPen(QColor("#243042"))
+        painter.setPen(QColor("#18212F"))
         painter.drawText(QRectF(0, 4, self.width(), 22), Qt.AlignCenter, self._title)
         painter.setPen(Qt.NoPen)
 
         total = sum(float(item.get("peso") or item.get("value") or 0) for item in self._slices)
         if total <= 0:
-            painter.setBrush(QColor("#e8f5e9"))
+            painter.setBrush(QColor("#E0F2FE"))
             painter.drawEllipse(chart)
             painter.setBrush(QColor("white"))
             hole = chart.adjusted(side * 0.28, side * 0.28, -side * 0.28, -side * 0.28)
@@ -103,7 +103,7 @@ class BiDonutChart(QWidget):
         hole = chart.adjusted(side * 0.28, side * 0.28, -side * 0.28, -side * 0.28)
         painter.drawEllipse(hole)
 
-        painter.setPen(QColor("#243042"))
+        painter.setPen(QColor("#18212F"))
         painter.setFont(QFont(self.font().family(), 10, QFont.Bold))
         painter.drawText(hole, Qt.AlignCenter, f"{len(self._slices)} status")
 
@@ -233,7 +233,7 @@ class BiGreenTable(QFrame):
                     font = item.font()
                     font.setBold(True)
                     item.setFont(font)
-                    item.setBackground(QColor("#e8f5e9"))
+                    item.setBackground(QColor("#E0F2FE"))
                 self.table.setItem(row, col, item)
         self.table.resizeColumnsToContents()
 

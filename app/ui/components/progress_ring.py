@@ -26,7 +26,7 @@ class ProgressRing(QWidget):
         self,
         diameter=140,
         thickness=10,
-        color="#2E86DE",
+        color="#155E75",
     ):
 
         super().__init__()

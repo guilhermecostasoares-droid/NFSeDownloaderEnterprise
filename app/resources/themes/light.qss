@@ -150,7 +150,7 @@
 
 #DashboardCard:hover{
 
-    border:2px solid #2E86DE;
+    border:2px solid #155E75;
 
 }
 
@@ -170,7 +170,7 @@ QTableWidget{
 
 QHeaderView::section{
 
-    background:#243042;
+    background:#18212F;
 
     color:white;
 
@@ -198,7 +198,7 @@ Dashboard Cards
 
 #DashboardCard:hover{
 
-    border:1px solid #2E86DE;
+    border:1px solid #155E75;
 
     background:#fbfdff;
 
@@ -224,7 +224,7 @@ Dashboard Table
 
     font-weight:bold;
 
-    color:#243042;
+    color:#18212F;
 
 }
 
@@ -248,7 +248,7 @@ QTableWidget{
 
 QHeaderView::section{
 
-    background:#243042;
+    background:#18212F;
 
     color:white;
 
@@ -262,7 +262,7 @@ QHeaderView::section{
 
 QTableCornerButton::section{
 
-    background:#243042;
+    background:#18212F;
 
     border:none;
 
@@ -288,7 +288,7 @@ Dashboard Log
 
     font-weight:bold;
 
-    color:#243042;
+    color:#18212F;
 
 }
 
@@ -400,7 +400,7 @@ Toolbar
 
     background:#E9EEF5;
 
-    border:1px solid #2E86DE;
+    border:1px solid #155E75;
 
 }
 
@@ -426,7 +426,7 @@ Search Box
 
 #SearchBox:hover{
 
-    border:1px solid #2E86DE;
+    border:1px solid #155E75;
 
 }
 
@@ -486,7 +486,7 @@ Filter Panel
 
     font-weight:600;
 
-    color:#243042;
+    color:#18212F;
 
 }
 
@@ -517,7 +517,7 @@ Filter Panel
 
 #FilterPanel QPushButton:hover{
 
-    border:1px solid #2E86DE;
+    border:1px solid #155E75;
 
 }
 
@@ -532,7 +532,7 @@ Filter Panel
 #TerminalTitle, #ScheduleDateLabel, #SchedulePanelTitle, #AppSheetViewTitle {
     font-size: 18px;
     font-weight: 700;
-    color: #0f172a;
+    color: #18212F;
 }
 
 #SchedulePanelCount, #AppSheetMuted, #AppSheetStatus {
@@ -560,13 +560,13 @@ Filter Panel
 
 #ScheduleNavButton, #ScheduleTodayButton {
     min-width: 40px;
-    background: #f8fafc;
+    background: #F7FAFC;
 }
 
 #ScheduleTodayButton {
     min-width: 72px;
-    background: #e8f5e9;
-    color: #1b5e20;
+    background: #E0F2FE;
+    color: #0F3F4F;
     border-color: #a5d6a7;
 }
 
@@ -584,21 +584,21 @@ Filter Panel
 }
 
 #ProgramacaoSectionTitle {
-    color: #0f172a;
+    color: #18212F;
     font-size: 14px;
     font-weight: 800;
 }
 
 #ProgramacaoDayHeader, #ProgramacaoMonthCell, #ProgramacaoGridCell,
 #ProgramacaoKanbanColumn {
-    background: #f8fafc;
+    background: #F7FAFC;
     border: 1px solid #e2e8f0;
     border-radius: 10px;
 }
 
 #ProgramacaoDayHeaderTitle, #ProgramacaoKanbanHeader, #ProgramacaoGridLane,
 #ProgramacaoGridHeader, #ProgramacaoGridCorner, #ProgramacaoMonthHeader {
-    color: #0f172a;
+    color: #18212F;
     font-weight: 800;
     font-size: 12px;
 }
@@ -615,7 +615,7 @@ Filter Panel
 }
 
 #ScheduleScroll {
-    background: #f8fafc;
+    background: #F7FAFC;
     border: 1px solid #e2e8f0;
     border-radius: 12px;
 }
@@ -642,7 +642,7 @@ Filter Panel
 }
 
 #AppSheetPrimaryButton {
-    background: #1f8a4c;
+    background: #155E75;
     color: white;
     border: none;
     border-radius: 8px;
@@ -651,12 +651,12 @@ Filter Panel
 }
 
 #AppSheetPrimaryButton:hover {
-    background: #166c3a;
+    background: #0F3F4F;
 }
 
 #AppSheetDataBadge {
-    background: #ecfdf3;
-    color: #126335;
+    background: #E0F2FE;
+    color: #155E75;
     border: 1px solid #b7e4c7;
     border-radius: 8px;
     padding: 7px 12px;
@@ -665,8 +665,8 @@ Filter Panel
 }
 
 #AppSheetWarning {
-    background: #fff4e5;
-    color: #8a5a00;
+    background: #FFF7ED;
+    color: #B45309;
     padding: 10px 14px;
 }
 
@@ -686,13 +686,13 @@ Filter Panel
 }
 
 #AppSheetRail::item:selected {
-    background: #1f8a4c;
+    background: #155E75;
     color: #ffffff;
     font-weight: 900;
 }
 
 #AppSheetContent {
-    background: #f4f6f8;
+    background: #F7FAFC;
 }
 
 #AppSheetSectionTitle {
@@ -707,7 +707,7 @@ Filter Panel
     border-radius: 8px;
     font-size: 13px;
     font-weight: 600;
-    color: #1f2937;
+    color: #18212F;
     padding: 16px;
 }
 
@@ -719,7 +719,7 @@ Filter Panel
 #AppSheetViewTitle {
     font-size: 20px;
     font-weight: 900;
-    color: #101828;
+    color: #18212F;
 }
 
 #AppSheetMuted, #AppSheetStatus {
@@ -734,11 +734,11 @@ Filter Panel
 
 QMainWindow, QWidget {
     font-family: "Segoe UI", "Arial", "Tahoma";
-    color: #172033;
+    color: #18212F;
 }
 
 QWidget {
-    background: #f4f6f8;
+    background: #F7FAFC;
 }
 
 QLabel {
@@ -759,7 +759,7 @@ QLabel {
 }
 
 #HeaderTitle {
-    color: #111827;
+    color: #18212F;
     font-size: 17px;
     font-weight: 800;
 }
@@ -771,8 +771,8 @@ QLabel {
 }
 
 #HeaderUser {
-    background: #ecfdf3;
-    color: #126335;
+    background: #E0F2FE;
+    color: #155E75;
     border: 1px solid #b7e4c7;
     border-radius: 18px;
     padding: 7px 14px;
@@ -781,7 +781,7 @@ QLabel {
 
 #ThemeButton, #MenuButton, #SecondaryButton {
     background: #ffffff;
-    color: #1f2937;
+    color: #18212F;
     border: 1px solid #cfd7e3;
     border-radius: 8px;
     padding: 7px 14px;
@@ -790,7 +790,7 @@ QLabel {
 
 #ThemeButton:hover, #MenuButton:hover, #SecondaryButton:hover {
     background: #f0f5f2;
-    border-color: #1f8a4c;
+    border-color: #155E75;
     color: #0f5132;
 }
 
@@ -835,24 +835,37 @@ QLabel {
 }
 
 #SidebarButton[active="true"] {
-    background: #1f8a4c;
+    background: #155E75;
     color: #ffffff;
     font-weight: 800;
 }
 
+#SidebarToggle {
+    background: #ffffff;
+    color: #0f1f19;
+    border: 1px solid #dbe7e1;
+    border-radius: 8px;
+    font-weight: 900;
+}
+
+#SidebarToggle:hover {
+    background: #E0F2FE;
+    border-color: #155E75;
+}
+
 #MainMenuPage, #TerminalPage, #TerminalSchedulePage, #TerminalAppSheetPage, #ExpedireInputsPage {
-    background: #f4f6f8;
+    background: #F7FAFC;
 }
 
 #MenuEyebrow {
-    color: #16824a;
+    color: #B45309;
     font-size: 11px;
     font-weight: 900;
     letter-spacing: 1px;
 }
 
 #MenuTitle {
-    color: #101828;
+    color: #18212F;
     font-size: 28px;
     font-weight: 900;
 }
@@ -871,12 +884,12 @@ QLabel {
 
 #MenuCard:hover {
     background: #fbfefc;
-    border: 1px solid #1f8a4c;
+    border: 1px solid #155E75;
 }
 
 #MenuCardIcon {
-    background: #ecfdf3;
-    color: #126335;
+    background: #E0F2FE;
+    color: #155E75;
     border: 1px solid #c7ead5;
     border-radius: 8px;
     font-size: 13px;
@@ -884,7 +897,7 @@ QLabel {
 }
 
 #MenuCardTitle {
-    color: #111827;
+    color: #18212F;
     font-size: 16px;
     font-weight: 900;
 }
@@ -896,9 +909,160 @@ QLabel {
 }
 
 #MenuCardAction {
-    color: #16824a;
+    color: #B45309;
     font-size: 12px;
     font-weight: 900;
+}
+
+#MainNavigationTree {
+    background: #ffffff;
+    border: 1px solid #dfe5ec;
+    border-radius: 8px;
+    color: #18212F;
+    font-size: 13px;
+    font-weight: 700;
+    outline: none;
+    padding: 8px;
+}
+
+#MainNavigationTree::item {
+    min-height: 28px;
+    border-radius: 6px;
+    padding: 3px 6px;
+}
+
+#MainNavigationTree::item:hover {
+    background: #f0f7f3;
+    color: #0f5132;
+}
+
+#MainNavigationTree::item:selected {
+    background: #E0F2FE;
+    color: #155E75;
+}
+
+#SidebarNavigationTree {
+    background: transparent;
+    border: none;
+    color: #cbd8d2;
+    font-size: 12px;
+    font-weight: 700;
+    outline: none;
+}
+
+#SidebarNavigationTree::item {
+    min-height: 24px;
+    border-radius: 6px;
+    padding: 2px 4px;
+}
+
+#SidebarNavigationTree::item:hover {
+    background: #17352a;
+    color: #ffffff;
+}
+
+#SidebarNavigationTree::item:selected {
+    background: #155E75;
+    color: #ffffff;
+}
+
+#MenuPreviewPanel {
+    background: #ffffff;
+    border: 1px solid #dfe5ec;
+    border-radius: 8px;
+}
+
+#MenuPreviewTitle {
+    color: #18212F;
+    font-size: 20px;
+    font-weight: 900;
+}
+
+#MenuPreviewSubtitle {
+    color: #667085;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+#MenuPreviewHint {
+    color: #B45309;
+    font-size: 12px;
+    font-weight: 900;
+}
+
+#EnterpriseFormHeader {
+    background: #ffffff;
+    border: 1px solid #dfe5ec;
+    border-radius: 8px;
+}
+
+#EnterpriseFormTitle {
+    color: #18212F;
+    font-size: 20px;
+    font-weight: 900;
+}
+
+#EnterpriseFormSubtitle {
+    color: #667085;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+#EnterpriseFormSection {
+    background: #ffffff;
+    border: 1px solid #dfe5ec;
+    border-radius: 8px;
+    color: #0f5132;
+    font-size: 13px;
+    font-weight: 900;
+    margin-top: 10px;
+}
+
+#EnterpriseFormSection::title {
+    subcontrol-origin: margin;
+    left: 10px;
+    padding: 0 6px;
+}
+
+#EnterpriseFieldLabel {
+    color: #18212F;
+    font-size: 11px;
+    font-weight: 900;
+}
+
+#RefLookupKey {
+    min-width: 90px;
+}
+
+#RefLookupLabel {
+    background: #f7faf9;
+    border: 1px solid #dfe5ec;
+    border-radius: 8px;
+    color: #667085;
+    min-height: 28px;
+    padding: 0 8px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+#RefLookupButton {
+    padding: 0;
+    font-weight: 900;
+}
+
+#RefLookupSearch {
+    min-height: 30px;
+}
+
+#RefLookupTable {
+    background: #ffffff;
+    border: 1px solid #dfe5ec;
+    border-radius: 8px;
+    alternate-background-color: #f7faf9;
+    selection-background-color: #dff5e8;
+    selection-color: #0f1f19;
+    gridline-color: #e8edf2;
+    font-size: 12px;
 }
 
 QLineEdit, QComboBox, QDateEdit, QSpinBox {
@@ -910,7 +1074,7 @@ QLineEdit, QComboBox, QDateEdit, QSpinBox {
 }
 
 QLineEdit:focus, QComboBox:focus, QDateEdit:focus, QSpinBox:focus {
-    border: 1px solid #1f8a4c;
+    border: 1px solid #155E75;
 }
 
 QPushButton {
@@ -923,7 +1087,7 @@ QPushButton {
 
 QPushButton:hover {
     background: #f0f5f2;
-    border-color: #1f8a4c;
+    border-color: #155E75;
 }
 
 QTableWidget {
@@ -961,8 +1125,8 @@ QHeaderView::section {
 }
 
 #InputTemplateList::item:selected {
-    background: #ecfdf3;
-    color: #126335;
+    background: #E0F2FE;
+    color: #155E75;
 }
 
 #InputDetailPanel {
@@ -972,14 +1136,14 @@ QHeaderView::section {
 }
 
 #InputTag {
-    color: #16824a;
+    color: #B45309;
     font-size: 11px;
     font-weight: 900;
     letter-spacing: 1px;
 }
 
 #InputTitle {
-    color: #101828;
+    color: #18212F;
     font-size: 22px;
     font-weight: 900;
 }
@@ -991,9 +1155,9 @@ QHeaderView::section {
 }
 
 #PrimaryButton {
-    background: #1f8a4c;
+    background: #155E75;
     color: #ffffff;
-    border: 1px solid #1f8a4c;
+    border: 1px solid #155E75;
     border-radius: 8px;
     padding: 8px 14px;
     font-weight: 900;
@@ -1015,7 +1179,7 @@ BI Dashboards (estoque / transportes)
 #BiDashboardTitle {
     font-size: 22px;
     font-weight: 900;
-    color: #166c3a;
+    color: #0F3F4F;
 }
 
 #BiDashboardSubtitle {
@@ -1031,7 +1195,7 @@ BI Dashboards (estoque / transportes)
 }
 
 #BiSidebarBrand {
-    background: #1f8a4c;
+    background: #155E75;
     color: #ffffff;
     font-size: 14px;
     font-weight: 900;
@@ -1043,7 +1207,7 @@ BI Dashboards (estoque / transportes)
 #BiPanelTitle {
     font-size: 13px;
     font-weight: 900;
-    color: #166c3a;
+    color: #0F3F4F;
 }
 
 #BiPanelMuted, #BiFilterLabel {
@@ -1065,7 +1229,7 @@ BI Dashboards (estoque / transportes)
 }
 
 #BiGreenTableTitle {
-    background: #1f8a4c;
+    background: #155E75;
     color: #ffffff;
     font-size: 13px;
     font-weight: 900;
@@ -1078,13 +1242,197 @@ BI Dashboards (estoque / transportes)
     alternate-background-color: #f3faf5;
     gridline-color: #d7e5db;
     selection-background-color: #d9f0e1;
-    selection-color: #14532d;
+    selection-color: #0F3F4F;
 }
 
 #BiGreenTableWidget QHeaderView::section {
-    background: #166c3a;
+    background: #0F3F4F;
     color: #ffffff;
     font-weight: 800;
-    border: 1px solid #14532d;
+    border: 1px solid #0F3F4F;
     padding: 6px;
+}
+
+/* ===========================
+   EXPEDIRE BRAND 2026
+   Primary #155E75 | Accent #B45309 | Ink #18212F | Surface #F7FAFC | Success #22C55E
+=========================== */
+
+QMainWindow, QWidget {
+    color: #18212F;
+}
+
+QWidget {
+    background: #F7FAFC;
+}
+
+#Header {
+    background: #ffffff;
+    border-bottom: 1px solid #D7E3E8;
+}
+
+#HeaderLogo {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+}
+
+#HeaderTitle, #EnterpriseFormTitle, #MenuTitle, #TerminalTitle,
+#ScheduleDateLabel, #SchedulePanelTitle, #AppSheetViewTitle,
+#DashboardTableTitle, #DashboardLogTitle {
+    color: #18212F;
+    font-weight: 900;
+}
+
+#HeaderVersion, #EnterpriseFormSubtitle, #MenuSubtitle,
+#InputDescription, #InputStatus, #SchedulePanelCount, #AppSheetMuted,
+#AppSheetStatus, #ProgramacaoHint {
+    color: #5C6778;
+}
+
+#HeaderUser {
+    background: #E0F2FE;
+    color: #155E75;
+    border: 1px solid #BAE6FD;
+}
+
+#Sidebar {
+    background: #0F3F4F;
+    border-right: 1px solid #155E75;
+}
+
+#SidebarMark {
+    background: #ffffff;
+    border: 1px solid #D7E3E8;
+    border-radius: 8px;
+}
+
+#SidebarLogo {
+    color: #ffffff;
+}
+
+#SidebarSubtitle, #SidebarVersion {
+    color: #B7CCD4;
+}
+
+#SidebarButton, #SidebarNavigationTree {
+    color: #DDECF1;
+}
+
+#SidebarButton:hover, #SidebarNavigationTree::item:hover {
+    background: #155E75;
+    color: #ffffff;
+}
+
+#SidebarButton[active="true"], #SidebarNavigationTree::item:selected,
+#AppSheetRail::item:selected {
+    background: #B45309;
+    color: #ffffff;
+}
+
+#SidebarToggle, #ThemeButton, #MenuButton, #SecondaryButton {
+    background: #ffffff;
+    color: #155E75;
+    border: 1px solid #C9D8DE;
+}
+
+#SidebarToggle:hover, #ThemeButton:hover, #MenuButton:hover, #SecondaryButton:hover {
+    background: #E0F2FE;
+    border-color: #155E75;
+    color: #0F3F4F;
+}
+
+#PrimaryButton, #AppSheetPrimaryButton, #ScheduleModeButton:checked,
+QPushButton[primary="true"] {
+    background: #155E75;
+    color: #ffffff;
+    border: 1px solid #155E75;
+}
+
+#PrimaryButton:hover, #AppSheetPrimaryButton:hover {
+    background: #0F3F4F;
+    border-color: #0F3F4F;
+}
+
+QPushButton:hover, #ToolbarButton:hover, #FilterPanel QPushButton:hover,
+#SearchBox:hover, QLineEdit:focus, QComboBox:focus, QDateEdit:focus,
+QSpinBox:focus {
+    border-color: #B45309;
+}
+
+QTableWidget, #MenuCard, #DashboardCard, #DashboardTable, #DashboardLog,
+#Toolbar, #FilterPanel, #ScheduleToolbar, #ScheduleLegend, #SchedulePanel,
+#TerminalNavPanel, #TerminalWorkspace, #AppSheetGroupPanel, #InputDetailPanel,
+#EnterpriseFormHeader, #EnterpriseFormSection, #MainNavigationTree,
+#MenuPreviewPanel, #BiFilterSidebar, #BiGreenTable {
+    background: #ffffff;
+    border-color: #D7E3E8;
+}
+
+QHeaderView::section, QTableCornerButton::section,
+#AppSheetRail, #BiGreenTableTitle, #BiGreenTableWidget QHeaderView::section {
+    background: #155E75;
+    color: #ffffff;
+}
+
+QTableWidget {
+    alternate-background-color: #F1F7F9;
+    selection-background-color: #D8EEF5;
+    selection-color: #18212F;
+    gridline-color: #E2E8F0;
+}
+
+#MenuEyebrow, #MenuCardAction, #InputTag, #ProgramacaoEmptyLabel,
+#MenuPreviewHint, #BiPanelTitle {
+    color: #B45309;
+}
+
+#MenuCard:hover, #DashboardCard:hover, #AppSheetGalleryCard:hover {
+    border-color: #B45309;
+    background: #FFFBF5;
+}
+
+#MenuCardIcon, #AppSheetDataBadge, #ScheduleTodayButton {
+    background: #FFF7ED;
+    color: #B45309;
+    border: 1px solid #FED7AA;
+}
+
+#StartupSplashDialog {
+    background: #ffffff;
+    border: 1px solid #D7E3E8;
+    border-radius: 12px;
+}
+
+#StartupSplashTitle {
+    color: #18212F;
+    font-size: 20px;
+    font-weight: 900;
+}
+
+#StartupSplashStatus {
+    color: #5C6778;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+#StartupSplashTip {
+    color: #155E75;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+QProgressBar {
+    background: #E2E8F0;
+    border: none;
+    border-radius: 8px;
+    color: #18212F;
+    min-height: 14px;
+    text-align: center;
+}
+
+QProgressBar::chunk {
+    background: #B45309;
+    border-radius: 8px;
 }

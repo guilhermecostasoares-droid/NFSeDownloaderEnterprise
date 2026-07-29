@@ -10,14 +10,13 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from openpyxl import load_workbook  # noqa: E402
-
 from app.core.service_container import ServiceContainer  # noqa: E402
 from app.services.appsheet.eventos_lote import EVENTOS_LOTE_TABLE  # noqa: E402
 from app.services.appsheet.lotes_operacionais import (  # noqa: E402
     LOTES_NOTAS_FISCAIS_TABLE,
 )
 from app.services.expedire_input_service import ExpedireInputError  # noqa: E402
+from openpyxl import load_workbook  # noqa: E402
 
 FISCAL_PATH = Path(r"c:\Users\user\Downloads\expedire_input_fiscal_lotes.xlsx")
 CHUNK_SIZE = 500

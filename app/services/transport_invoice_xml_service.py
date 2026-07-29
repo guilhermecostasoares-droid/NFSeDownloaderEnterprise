@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from xml.etree import ElementTree as ET
 
 
@@ -218,6 +219,11 @@ def _address_values(parent, address_tag, prefix):
     parts = [_text(address, key) for key in ("xLgr", "nro", "xCpl", "xBairro", "CEP")]
     return {
         f"{prefix}Endereco": ", ".join(part for part in parts if part),
+        f"{prefix}Logradouro": _text(address, "xLgr"),
+        f"{prefix}NumeroEndereco": _text(address, "nro"),
+        f"{prefix}Bairro": _text(address, "xBairro"),
+        f"{prefix}CEP": _text(address, "CEP"),
+        f"{prefix}MunicipioCodigo": _text(address, "cMun"),
         f"{prefix}Municipio": _text(address, "xMun"),
         f"{prefix}UF": _text(address, "UF"),
     }

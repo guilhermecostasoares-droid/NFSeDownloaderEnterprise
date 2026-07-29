@@ -2,6 +2,8 @@ import json
 from copy import deepcopy
 from pathlib import Path
 
+from app.core.environment import current_environment, load_environment_files
+
 
 class ConfigManager:
     """
@@ -13,8 +15,11 @@ class ConfigManager:
     """
 
     def __init__(self):
+        load_environment_files()
         self.base_path = Path(__file__).parent
         self.config_file = self.base_path / "settings.json"
+        self.environment = current_environment()
+        self.environment_config_file = self.base_path / f"settings.{self.environment}.json"
         self.local_config_file = self.base_path / "settings.local.json"
         self.example_config_file = self.base_path / "settings.example.json"
         self.config = {}
@@ -22,6 +27,7 @@ class ConfigManager:
         self.load()
 
     def load(self):
+        load_environment_files()
         if not self.config_file.exists():
             if self.example_config_file.exists():
                 self.config = json.loads(
@@ -35,6 +41,14 @@ class ConfigManager:
             self.config = json.loads(
                 self.config_file.read_text(encoding="utf-8")
             )
+
+        if self.environment_config_file.exists():
+            environment_config = json.loads(
+                self.environment_config_file.read_text(encoding="utf-8")
+            )
+            self._deep_merge(self.config, environment_config)
+
+        self.config.setdefault("environment", self.environment)
 
         if self.local_config_file.exists():
             self._local_config = json.loads(

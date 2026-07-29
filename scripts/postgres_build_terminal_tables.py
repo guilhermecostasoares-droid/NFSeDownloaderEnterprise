@@ -23,8 +23,14 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from app.services.appsheet.data_policy import ACTIVE_TERMINAL_TABLES, classify_terminal_table
 
-
-RESERVED_COLUMNS = {"source_table", "source_row_key", "raw_payload", "materialized_at"}
+RESERVED_COLUMNS = {
+    "company_id",
+    "branch_id",
+    "source_table",
+    "source_row_key",
+    "raw_payload",
+    "materialized_at",
+}
 
 
 @dataclass(frozen=True)
@@ -153,10 +159,13 @@ def materialize_table(conn: psycopg.Connection[Any], plan: TablePlan) -> None:
             sql.SQL(
                 """
                 CREATE TABLE IF NOT EXISTS {} (
+                    company_id text NOT NULL DEFAULT 'tsgjml',
+                    branch_id text NOT NULL DEFAULT 'tsgjml-matriz',
                     source_table text NOT NULL,
-                    source_row_key text PRIMARY KEY,
+                    source_row_key text NOT NULL,
                     raw_payload jsonb NOT NULL,
-                    materialized_at timestamptz NOT NULL DEFAULT now()
+                    materialized_at timestamptz NOT NULL DEFAULT now(),
+                    PRIMARY KEY(company_id, branch_id, source_row_key)
                     {}
                 )
                 """
@@ -185,12 +194,16 @@ def ensure_columns(cursor: psycopg.Cursor[Any], plan: TablePlan) -> None:
 
 def insert_materialized_rows(cursor: psycopg.Cursor[Any], plan: TablePlan) -> None:
     target_columns = [
+        sql.Identifier("company_id"),
+        sql.Identifier("branch_id"),
         sql.Identifier("source_table"),
         sql.Identifier("source_row_key"),
         sql.Identifier("raw_payload"),
         *[sql.Identifier(column_name) for _, column_name in plan.columns],
     ]
     select_values = [
+        sql.Identifier("company_id"),
+        sql.Identifier("branch_id"),
         sql.Literal(plan.source_table),
         sql.Identifier("row_key"),
         sql.Identifier("payload"),

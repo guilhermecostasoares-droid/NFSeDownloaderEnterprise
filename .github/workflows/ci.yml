@@ -28,3 +28,27 @@ jobs:
 
       - name: Unit tests
         run: python -m unittest discover -s tests -v
+
+  deploy-homologacao:
+    if: github.event_name == 'push'
+    needs: quality
+    runs-on: windows-latest
+    environment: homologacao
+    env:
+      EXPEDIRE_ENV: homologacao
+      EXPEDIRE_POSTGRES_DSN_HOMOLOGACAO: ${{ secrets.EXPEDIRE_POSTGRES_DSN_HOMOLOGACAO }}
+      EXPEDIRE_DEPLOY_COMMAND: ${{ secrets.EXPEDIRE_DEPLOY_COMMAND }}
+      EXPEDIRE_BUILD: ${{ github.run_number }}
+      EXPEDIRE_GIT_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Deploy homologacao
+        shell: pwsh
+        run: .\scripts\deploy.ps1 -Environment homologacao

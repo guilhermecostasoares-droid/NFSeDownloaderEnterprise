@@ -12,8 +12,10 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from app.core.environment import current_environment
 from app.services.auth_service import AuthService
 from app.ui.dialogs.account_dialog import PasswordSetupDialog
+from app.version import version_label
 
 
 class LoginDialog(QDialog):
@@ -22,8 +24,13 @@ class LoginDialog(QDialog):
         self.config = config
         self.user: dict[str, str] = {}
         self.users_loader = users_loader
+        self.access_loader = getattr(users_loader, "access_loader", None)
+        self.system_users_loader = getattr(users_loader, "system_users_loader", None)
         self._remote_refresh_attempted = False
-        self.auth = AuthService(config.all(), sheet_users=self._load_cached_users())
+        self.auth = AuthService(
+            config.all(),
+            sheet_users=[*self._load_cached_users(), *self._load_system_users()],
+        )
         self._build_ui()
 
     def _build_ui(self):
@@ -44,6 +51,11 @@ class LoginDialog(QDialog):
         subtitle.setObjectName("LoginSubtitle")
         subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(subtitle)
+
+        version = QLabel(version_label(current_environment()))
+        version.setObjectName("LoginSubtitle")
+        version.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addWidget(version)
 
         form = QFormLayout()
         form.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
@@ -91,7 +103,10 @@ class LoginDialog(QDialog):
             except Exception:
                 users = []
             if users:
-                self.auth = AuthService(self.config.all(), sheet_users=users)
+                self.auth = AuthService(
+                    self.config.all(),
+                    sheet_users=[*users, *self._load_system_users()],
+                )
                 user = self.auth.authenticate(self.username.text(), self.password.text())
         if not user:
             QMessageBox.warning(
@@ -109,11 +124,14 @@ class LoginDialog(QDialog):
                 "Defina uma senha antes de entrar.",
             )
             self._open_password_setup(prefill=self.username.text())
-            self.auth = AuthService(self.config.all(), sheet_users=self._load_cached_users())
+            self.auth = AuthService(
+                self.config.all(),
+                sheet_users=[*self._load_cached_users(), *self._load_system_users()],
+            )
             self.password.clear()
             self.password.setFocus()
             return
-        self.user = user
+        self.user = self._with_branch_accesses(user)
         self.accept()
 
     def _open_password_setup(self, *, prefill: str = ""):
@@ -125,12 +143,37 @@ class LoginDialog(QDialog):
         if prefill:
             dialog.identifier.setText(prefill)
         if dialog.exec() == dialog.DialogCode.Accepted:
-            self.auth = AuthService(self.config.all(), sheet_users=self._load_cached_users())
+            self.auth = AuthService(
+                self.config.all(),
+                sheet_users=[*self._load_cached_users(), *self._load_system_users()],
+            )
+
+    def _with_branch_accesses(self, user: dict[str, str]) -> dict[str, str]:
+        raw_user = self.auth.find_user(self.username.text())
+        if not raw_user:
+            return user
+        return AuthService.public_user(raw_user, branch_accesses=self._load_branch_accesses())
 
     def _load_cached_users(self):
         if not callable(self.users_loader):
             return []
         try:
             return list(self.users_loader(force_remote=False) or [])
+        except Exception:
+            return []
+
+    def _load_branch_accesses(self):
+        if not callable(self.access_loader):
+            return []
+        try:
+            return list(self.access_loader() or [])
+        except Exception:
+            return []
+
+    def _load_system_users(self):
+        if not callable(self.system_users_loader):
+            return []
+        try:
+            return list(self.system_users_loader() or [])
         except Exception:
             return []

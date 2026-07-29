@@ -7,11 +7,8 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from openpyxl import load_workbook
-
-from app.services.appsheet.fiscal_status import status_fiscal_for_cliente
-from app.services.appsheet.numeric_codes import normalize_numeric_code
 from app.services.appsheet.eventos_lote import EVENTOS_LOTE_TABLE
+from app.services.appsheet.fiscal_status import status_fiscal_for_cliente
 from app.services.appsheet.lotes_operacionais import (
     LOTES_NOTAS_FISCAIS_TABLE,
     LOTES_OPERACIONAIS_TABLE,
@@ -21,6 +18,8 @@ from app.services.appsheet.lotes_operacionais import (
     make_lote_nota_fiscal_id,
     make_lote_transporte_id,
 )
+from app.services.appsheet.numeric_codes import normalize_numeric_code
+from openpyxl import load_workbook
 
 # Colunas tipicas da exportacao SAPUI5 (Registros.xlsx).
 SAP_SHEET_ALIASES: dict[str, tuple[str, ...]] = {

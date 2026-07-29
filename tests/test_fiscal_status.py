@@ -1,6 +1,6 @@
 from app.services.appsheet.fiscal_status import (
-    is_armazem_tsgjml,
     coerce_status_fiscal_ag_re,
+    is_armazem_tsgjml,
     legacy_status_fiscal_to_operacional,
     status_fiscal_for_cliente,
     tipo_estoque_label_from_status_fiscal,

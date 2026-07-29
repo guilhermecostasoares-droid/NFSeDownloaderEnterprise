@@ -26,6 +26,7 @@ from app.services.appsheet.data_policy import (  # noqa: E402
     is_active_terminal_table,
 )
 from app.services.appsheet.terminal_service import VIRTUAL_TABLES  # noqa: E402
+
 from postgres_common import postgres_dsn  # noqa: E402
 
 # Galeria / placeholders sem persistencia propria.

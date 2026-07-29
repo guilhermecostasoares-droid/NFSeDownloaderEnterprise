@@ -42,7 +42,7 @@ class Database:
         self._initialized = True
 
     def connect(self):
-        if self.connection is None:
+        if self.connection is None or getattr(self.connection, "closed", False):
             self.connection = psycopg.connect(
                 self._postgres_dsn(),
                 connect_timeout=20,
@@ -56,6 +56,7 @@ class Database:
 
     def execute(self, sql, parameters=()):
         with self._lock:
+            self.connect()
             cursor = self.connection.cursor()
             query = self._prepare_sql(sql)
             fetch_last_id = self._should_return_id(query)
@@ -71,24 +72,29 @@ class Database:
 
     def query(self, sql, parameters=()):
         with self._lock:
+            self.connect()
             cursor = self.connection.cursor()
             cursor.execute(self._prepare_sql(sql), parameters)
             return cursor.fetchall()
 
     def cursor(self):
+        self.connect()
         return self.connection.cursor()
 
     def commit(self):
         with self._lock:
+            self.connect()
             self.connection.commit()
 
     def rollback(self):
         with self._lock:
+            self.connect()
             self.connection.rollback()
 
     @contextmanager
     def transaction(self):
         with self._lock:
+            self.connect()
             cursor = self.connection.cursor()
             try:
                 yield TransactionCursor(cursor, self)
@@ -112,7 +118,14 @@ class Database:
         return (
             normalized.startswith("insert into")
             and " returning " not in normalized
-            and re.match(r"insert\s+into\s+(downloads|service_invoices|service_recipients|logs|municipios|operational_audit_log)\b", normalized)
+            and " values " in normalized
+            and re.match(
+                r"insert\s+into\s+("
+                r"downloads|service_invoices|service_recipients|logs|municipios|"
+                r"operational_audit_log|erp_[a-z_]+"
+                r")\b",
+                normalized,
+            )
             is not None
         )
 

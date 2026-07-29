@@ -116,7 +116,9 @@ class Sprint2BuildersTests(unittest.TestCase):
                 }
             ],
         }
-        provider = lambda name: data.get(name, [])
+        def provider(name):
+            return data.get(name, [])
+
         indicators = build_equipamentos_indicadores_rows(provider, today=today)
         self.assertEqual(indicators[0]["AlertaPreventiva"], "Vencida")
         self.assertTrue(float(indicators[0]["MTBF_Dias"]) > 0)
@@ -139,24 +141,16 @@ class Sprint2BuildersTests(unittest.TestCase):
             self.assertIsNotNone(get_view(view_id), view_id)
 
         pages = amb_module_pages()
-        estoque_ids = {
+        operacional_ids = {
             (opt.get("route_args") or {}).get("view_id")
-            for opt in pages["module_estoque"][2]
+            for opt in pages["module_operacional"][2]
         }
-        metodologias_ids = {
-            (opt.get("route_args") or {}).get("view_id")
-            for opt in pages["module_metodologias"][2]
-        }
-        equipamentos_ids = {
-            (opt.get("route_args") or {}).get("view_id")
-            for opt in pages["module_equipamentos"][2]
-        }
-        self.assertIn("inventario_rotativo", estoque_ids)
-        self.assertIn("reconciliacao_sap", metodologias_ids)
-        self.assertIn("sap_fiori_operacoes", metodologias_ids)
-        self.assertIn("equipamentos_indicadores", equipamentos_ids)
-        self.assertIn("alertas_preventiva", equipamentos_ids)
-        self.assertIn("pecas_criticas_alertas", equipamentos_ids)
+        self.assertIn("inventario_rotativo", operacional_ids)
+        self.assertIn("reconciliacao_sap", operacional_ids)
+        self.assertIn("sap_fiori_operacoes", operacional_ids)
+        self.assertIn("equipamentos_indicadores", operacional_ids)
+        self.assertIn("alertas_preventiva", operacional_ids)
+        self.assertIn("pecas_criticas_alertas", operacional_ids)
 
 
 if __name__ == "__main__":

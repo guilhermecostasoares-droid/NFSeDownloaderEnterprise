@@ -74,6 +74,12 @@ O fluxo operacional completo, incluindo login, backend Terminal, inputs, SAP,
 lotes, agenda, checklists, PDFs e NFS-e, esta documentado em
 `docs/FLUXO_PRINCIPAL_PONTA_A_PONTA.md`.
 
+## Evolucao ERP
+
+O Expedire passa a evoluir como plataforma de gestao empresarial multiempresa e
+multifilial. O plano de modulos, dependencias e primeira fatia implementavel esta
+documentado em `docs/EXPEDIRE_ERP_ROADMAP.md`.
+
 ## Testes
 
 ```powershell

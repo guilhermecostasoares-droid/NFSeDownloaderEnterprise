@@ -6,9 +6,9 @@ Cada tela ja abre com filtro avancado e linhas-semente prontas para evolucao.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable
-
+from typing import Any
 
 COMMON_COLUMNS: tuple[str, ...] = (
     "RegistroId",

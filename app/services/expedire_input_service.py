@@ -9,8 +9,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from openpyxl import load_workbook
-
 from app.services.appsheet.canonical_operations import (
     JANELAS_COLUMNS,
     JANELAS_TABLE,
@@ -35,6 +33,7 @@ from app.services.appsheet.lotes_operacionais import (
     imagem_resolucao_date,
     merge_lote_with_event_patch,
 )
+from openpyxl import load_workbook
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE_DIR = PROJECT_ROOT / "app" / "resources" / "templates" / "inputs"

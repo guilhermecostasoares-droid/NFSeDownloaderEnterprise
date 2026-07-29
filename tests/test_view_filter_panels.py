@@ -1,7 +1,5 @@
 """Testes dos paineis de filtro avancado (Clientes, Motoristas, Transportes, Eventos)."""
 
-from PySide6.QtWidgets import QApplication
-
 from app.ui.components.view_filter_panels import (
     ChecklistFilterPanel,
     ClientesFilterPanel,
@@ -13,6 +11,7 @@ from app.ui.components.view_filter_panels import (
     VeiculosFilterPanel,
     create_filter_panel,
 )
+from PySide6.QtWidgets import QApplication
 
 
 def _ensure_app():

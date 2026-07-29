@@ -189,10 +189,10 @@ class TerminalSchedulePage(QWidget):
         legend_title.setObjectName("ScheduleLegendTitle")
         legend_layout.addWidget(legend_title)
         for label, color in (
-            ("Aguardando motorista", "#eab308"),
-            ("Em carga/descarga", "#3b82f6"),
-            ("Disponível", "#22c55e"),
-            ("Aguardando", "#f59e0b"),
+            ("Aguardando motorista", "#B45309"),
+            ("Em carga/descarga", "#155E75"),
+            ("Disponível", "#22C55E"),
+            ("Aguardando", "#B45309"),
             ("Aguardando registro", "#ef4444"),
             ("Devolução simbólica", "#c026d3"),
             ("Finalizado", "#94a3b8"),
@@ -201,7 +201,7 @@ class TerminalSchedulePage(QWidget):
             swatch.setObjectName("ScheduleLegendSwatch")
             swatch.setAlignment(Qt.AlignCenter)
             swatch.setStyleSheet(
-                f"background:{color}; color:#0f172a; border-radius:8px; "
+                f"background:{color}; color:#18212F; border-radius:8px; "
                 "padding:5px 10px; font-weight:600; font-size:11px;"
             )
             legend_layout.addWidget(swatch)

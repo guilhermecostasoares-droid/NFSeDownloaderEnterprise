@@ -15,7 +15,8 @@ select = ["E", "F", "I", "UP", "B"]
 ignore = ["E501", "F401", "UP038", "B007", "F841"]
 
 [tool.ruff.lint.per-file-ignores]
-"scripts/manual/*" = ["T201"]
+"scripts/*.py" = ["E402"]
+"scripts/manual/*" = ["E402", "T201"]
 
 [tool.mypy]
 python_version = "3.11"

@@ -290,7 +290,7 @@ class EquipmentRelatedRecordDialog(QDialog):
                 label = QLabel(f"{index + 1}. {FORKLIFT_CHECKLIST_ITEMS[index]}")
                 label.setWordWrap(True)
                 label.setMinimumWidth(320)
-                label.setStyleSheet("font-weight: 600; color: #0f172a;")
+                label.setStyleSheet("font-weight: 600; color: #18212F;")
                 return label
         return header
 

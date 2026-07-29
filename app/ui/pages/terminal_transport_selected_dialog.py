@@ -1,4 +1,4 @@
-﻿"""Dashboard do Terminal: transporte selecionado."""
+"""Dashboard do Terminal: transporte selecionado."""
 
 from __future__ import annotations
 
@@ -28,8 +28,8 @@ from app.services.appsheet.table_views import (
     references_for,
 )
 from app.ui.components.data_table import DataTable
-from app.ui.workers.appsheet_worker import AppSheetWorker
 from app.ui.pages.appsheet_image_widgets import build_image_value_widget, is_image_column
+from app.ui.workers.appsheet_worker import AppSheetWorker
 
 TRANSPORTES_LAYOUT = {
     "descarga": (
@@ -51,6 +51,8 @@ TRANSPORTES_LAYOUT = {
         ("Registros fotograficos", "Fotos Transporte", 4, 1, 1, 1),
     ),
 }
+
+SELECTED_LAYOUT: dict[str, tuple[tuple[str, str, int, int, int, int], ...]] = {}
 
 PANEL_COLUMNS: dict[str, tuple[str, ...]] = {
     "Agendamentos": (
@@ -438,7 +440,7 @@ class TerminalTransportSelectedDialog(QDialog):
             chip = QLabel(f"{label}: {count}")
             chip.setAlignment(Qt.AlignCenter)
             chip.setStyleSheet(
-                "background:#e8f5e9; color:#1b5e20; border-radius:10px; "
+                "background:#E0F2FE; color:#0F3F4F; border-radius:10px; "
                 "padding:6px 12px; font-weight:600;"
             )
             layout.addWidget(chip)

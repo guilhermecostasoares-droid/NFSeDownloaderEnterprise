@@ -65,7 +65,7 @@ class TerminalPage(QWidget):
         title_block.setSpacing(4)
         title = QLabel("Expedire Terminal")
         title.setObjectName("TerminalTitle")
-        title.setStyleSheet("font-size: 22px; font-weight: 700; color: #1a2332;")
+        title.setStyleSheet("font-size: 22px; font-weight: 700; color: #18212F;")
         manifest = self.controller.manifest
         subtitle = QLabel(
             f"{manifest.app_title} — {len(manifest.tables)} tabelas. "
@@ -80,7 +80,7 @@ class TerminalPage(QWidget):
         self.status_badge = QLabel("Pronto")
         self.status_badge.setAlignment(Qt.AlignCenter)
         self.status_badge.setStyleSheet(
-            "background: #eef4fc; color: #2e86de; font-weight: 600; "
+            "background: #E0F2FE; color: #155E75; font-weight: 600; "
             "padding: 8px 16px; border-radius: 20px; min-width: 120px;"
         )
         header.addWidget(self.status_badge, 0, Qt.AlignTop)
@@ -93,7 +93,7 @@ class TerminalPage(QWidget):
             )
             warning.setWordWrap(True)
             warning.setStyleSheet(
-                "background: #fff4e5; color: #8a5a00; padding: 12px; border-radius: 8px;"
+                "background: #FFF7ED; color: #B45309; padding: 12px; border-radius: 8px;"
             )
             layout.addWidget(warning)
 
@@ -139,7 +139,7 @@ class TerminalPage(QWidget):
 
         workspace_header = QHBoxLayout()
         self.table_title = QLabel("Selecione uma tabela")
-        self.table_title.setStyleSheet("font-size: 16px; font-weight: 700; color: #1a2332;")
+        self.table_title.setStyleSheet("font-size: 16px; font-weight: 700; color: #18212F;")
         workspace_header.addWidget(self.table_title, 1)
         self.table_meta = QLabel("")
         self.table_meta.setStyleSheet("color: #5c6778; font-size: 12px;")
@@ -470,8 +470,8 @@ class TerminalPage(QWidget):
 
     def _set_status(self, text: str, *, busy: bool = False):
         self.status_badge.setText(text)
-        color = "#b86e00" if busy else "#2e86de"
-        bg = "#fff4e5" if busy else "#eef4fc"
+        color = "#B45309" if busy else "#155E75"
+        bg = "#FFF7ED" if busy else "#E0F2FE"
         self.status_badge.setStyleSheet(
             f"background: {bg}; color: {color}; font-weight: 600; "
             "padding: 8px 16px; border-radius: 20px; min-width: 120px;"

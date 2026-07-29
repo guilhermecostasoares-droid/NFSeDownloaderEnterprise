@@ -15,7 +15,6 @@ import psycopg
 
 from postgres_common import PROJECT_ROOT, postgres_dsn
 
-
 SQLITE_PATH = PROJECT_ROOT / "database" / "nfse_enterprise.db"
 BATCH_SIZE = 1000
 

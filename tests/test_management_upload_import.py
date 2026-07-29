@@ -2,8 +2,10 @@ import unittest
 from datetime import date
 from pathlib import Path
 
+from app.core.tenant_context import TenantContext
+from app.repositories.erp_foundation_repository import ErpFoundationRepository
 from app.repositories.service_invoice_repository import ServiceInvoiceRepository
-from app.repositories.service_recipient_repository import ServiceRecipientRepository
+from app.services.erp_foundation_service import ErpFoundationService
 from app.services.management_upload_import_service import (
     ManagementUploadImportService,
     SapUploadImportRow,
@@ -22,25 +24,32 @@ class ManagementUploadImportTest(unittest.TestCase):
     def setUp(self):
         self.db = MemoryDatabase()
         self.repository = ServiceInvoiceRepository(self.db)
-        self.recipient_repository = ServiceRecipientRepository(self.db)
+        self.relationship_repository = ErpFoundationRepository(
+            self.db,
+            tenant_context=TenantContext(),
+        )
+        self.relationship_service = ErpFoundationService(self.relationship_repository)
         self.service = ManagementUploadImportService()
 
     def tearDown(self):
         self.db.close()
 
-    def _create_recipient(self, code="9840"):
-        self.recipient_repository.create(
+    def _create_relationship(self, code="9840"):
+        self.relationship_service.create_record(
+            "party",
             {
                 "code": code,
                 "document": "17469701006612",
                 "municipal_registration": "94102",
                 "name": "ARCELORMITTAL BRASIL S/A",
+                "party_type": "Cliente",
+                "is_customer": True,
+                "is_payer": True,
                 "address_street": "AV GETULIO VARGAS",
                 "address_number": "100",
-                "address_complement": "A",
                 "address_district": "CENTRO INDUSTRIAL",
-                "address_city": "JOÃO MONLEVADE",
-                "address_state": "MG",
+                "city": "JOAO MONLEVADE",
+                "state": "MG",
                 "address_zip": "35930900",
                 "municipality_code": "3136207",
             }
@@ -89,7 +98,7 @@ class ManagementUploadImportTest(unittest.TestCase):
         self.assertEqual(stats["skipped_without_nfse"], 1)
 
     def test_apply_sap_update_maps_fields_and_tomador(self):
-        self._create_recipient()
+        self._create_relationship()
         self.repository.upsert_many_values(
             [
                 {
@@ -105,7 +114,7 @@ class ManagementUploadImportTest(unittest.TestCase):
         target = next(row for row in rows if row.customer_invoice == "2051949")
         stats = self.repository.apply_upload_status_from_sap(
             [target],
-            recipient_repository=self.recipient_repository,
+            recipient_repository=self.relationship_repository,
         )
 
         self.assertEqual(stats["updated"], 1)
@@ -128,7 +137,7 @@ class ManagementUploadImportTest(unittest.TestCase):
         self.assertIn("6102555395", updated.description)
 
     def test_apply_sap_update_without_nfse_updates_fields_only(self):
-        self._create_recipient()
+        self._create_relationship()
         self.repository.upsert_many_values(
             [
                 {
@@ -144,7 +153,7 @@ class ManagementUploadImportTest(unittest.TestCase):
         target = next(row for row in rows if row.customer_invoice == "2050980")
         stats = self.repository.apply_upload_status_from_sap(
             [target],
-            recipient_repository=self.recipient_repository,
+            recipient_repository=self.relationship_repository,
         )
 
         self.assertEqual(stats["updated"], 1)
@@ -171,7 +180,7 @@ class ManagementUploadImportTest(unittest.TestCase):
         target = next(row for row in rows if row.customer_invoice == "9999999")
         stats = self.repository.apply_upload_status_from_sap(
             [target],
-            recipient_repository=self.recipient_repository,
+            recipient_repository=self.relationship_repository,
         )
 
         self.assertEqual(stats["tomador_not_found"], 1)
@@ -197,7 +206,7 @@ class ManagementUploadImportTest(unittest.TestCase):
         self.assertEqual(completed.nfse_number, "38839")
 
     def test_apply_sap_update_fallback_when_transport_missing_in_db(self):
-        self._create_recipient()
+        self._create_relationship()
         self.repository.upsert_many_values(
             [
                 {
@@ -213,7 +222,7 @@ class ManagementUploadImportTest(unittest.TestCase):
         target = next(row for row in rows if row.customer_invoice == "2054297")
         stats = self.repository.apply_upload_status_from_sap(
             [target],
-            recipient_repository=self.recipient_repository,
+            recipient_repository=self.relationship_repository,
         )
 
         self.assertEqual(stats["matched"], 1)
@@ -231,7 +240,7 @@ class ManagementUploadImportTest(unittest.TestCase):
         self.assertEqual(updated.issue_status, "Emissão Pendente")
 
     def test_apply_sap_update_matches_concatenated_entrada_transport(self):
-        self._create_recipient()
+        self._create_relationship()
         self.repository.upsert_many_values(
             [
                 {
@@ -276,7 +285,7 @@ class ManagementUploadImportTest(unittest.TestCase):
         )
         stats = self.repository.apply_upload_status_from_sap(
             [target],
-            recipient_repository=self.recipient_repository,
+            recipient_repository=self.relationship_repository,
         )
 
         self.assertEqual(stats["matched"], 1)
@@ -317,7 +326,7 @@ class ManagementUploadImportTest(unittest.TestCase):
         )
 
     def test_match_by_customer_invoice_without_transport(self):
-        self._create_recipient()
+        self._create_relationship()
         self.repository.upsert_many_values(
             [
                 {
@@ -332,7 +341,7 @@ class ManagementUploadImportTest(unittest.TestCase):
         target = next(row for row in rows if row.customer_invoice == "2051949")
         stats = self.repository.apply_upload_status_from_sap(
             [target],
-            recipient_repository=self.recipient_repository,
+            recipient_repository=self.relationship_repository,
         )
 
         self.assertEqual(stats["matched"], 1)
@@ -371,7 +380,7 @@ class ManagementUploadImportTest(unittest.TestCase):
 
     @unittest.skipUnless(REAL_SAP_FILE.is_file(), "Planilha SAP real indisponível")
     def test_sap_import_sets_nfse_and_issue_status(self):
-        self._create_recipient()
+        self._create_relationship()
         self.repository.upsert_many_values(
             [
                 {
@@ -392,7 +401,7 @@ class ManagementUploadImportTest(unittest.TestCase):
             self.skipTest("NF 2051949 ausente na planilha SAP real.")
         stats = self.repository.apply_upload_status_from_sap(
             [target],
-            recipient_repository=self.recipient_repository,
+            recipient_repository=self.relationship_repository,
         )
 
         self.assertEqual(stats["updated"], 1)
@@ -405,7 +414,7 @@ class ManagementUploadImportTest(unittest.TestCase):
 
     @unittest.skipUnless(REAL_SAP_FILE.is_file(), "Planilha SAP real indisponível")
     def test_apply_upload_status_from_sap(self):
-        self._create_recipient()
+        self._create_relationship()
         self.repository.upsert_many_values(
             [
                 {
@@ -421,7 +430,7 @@ class ManagementUploadImportTest(unittest.TestCase):
         target = next(row for row in rows if row.customer_invoice == "2054297")
         stats = self.repository.apply_upload_status_from_sap(
             [target],
-            recipient_repository=self.recipient_repository,
+            recipient_repository=self.relationship_repository,
         )
 
         self.assertEqual(stats["matched"], 1)

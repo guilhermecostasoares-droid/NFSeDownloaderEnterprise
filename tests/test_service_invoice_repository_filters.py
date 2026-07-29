@@ -1,11 +1,41 @@
 import unittest
 from datetime import date
 
+from app.core.tenant_context import TenantContext
 from app.repositories.service_invoice_repository import ServiceInvoiceRepository
 from tests.helpers import MemoryDatabase
 
 
 class ServiceInvoiceRepositoryFiltersTest(unittest.TestCase):
+    def test_records_are_isolated_by_branch_scope(self):
+        database = MemoryDatabase()
+        branch_a = ServiceInvoiceRepository(
+            database,
+            tenant_context=TenantContext(company_id="empresa", branch_id="filial-a"),
+        )
+        branch_b = ServiceInvoiceRepository(
+            database,
+            tenant_context=TenantContext(company_id="empresa", branch_id="filial-b"),
+        )
+
+        branch_a.upsert_values(
+            customer_invoice="1001",
+            transport_code="TR1",
+            nfse_number="500",
+            management_group="A",
+        )
+        branch_b.upsert_values(
+            customer_invoice="1001",
+            transport_code="TR1",
+            nfse_number="900",
+            management_group="B",
+        )
+
+        self.assertEqual(branch_a.last(10)[0].nfse_number, "500")
+        self.assertEqual(branch_b.last(10)[0].nfse_number, "900")
+        self.assertEqual(branch_a.dashboard_statistics()["total"], 1)
+        self.assertEqual(branch_b.dashboard_statistics()["total"], 1)
+
     def test_filters_by_nfse_customer_invoice_and_dates(self):
         repository = ServiceInvoiceRepository(MemoryDatabase())
         repository.upsert_many_values(

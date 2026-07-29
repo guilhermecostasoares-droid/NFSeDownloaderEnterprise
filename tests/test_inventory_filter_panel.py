@@ -1,9 +1,8 @@
 from datetime import date
 
+from app.ui.components.inventory_filter_panel import InventoryFilterPanel
 from PySide6.QtCore import QDate
 from PySide6.QtWidgets import QApplication
-
-from app.ui.components.inventory_filter_panel import InventoryFilterPanel
 
 
 def _ensure_app():

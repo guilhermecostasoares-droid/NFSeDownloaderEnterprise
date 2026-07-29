@@ -1,8 +1,7 @@
 """Resumo de peso exibido junto ao contador de linhas do Estoque Atual."""
 
-from PySide6.QtWidgets import QApplication
-
 from app.ui.pages.appsheet_view_widgets import AppSheetTableView
+from PySide6.QtWidgets import QApplication
 
 
 def _ensure_app():

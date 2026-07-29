@@ -26,9 +26,9 @@ class NotificationWidget(QFrame):
     """
 
     COLORS = {
-        "info": "#3498DB",
-        "success": "#27AE60",
-        "warning": "#F39C12",
+        "info": "#155E75",
+        "success": "#22C55E",
+        "warning": "#B45309",
         "error": "#E74C3C",
     }
 
@@ -107,7 +107,7 @@ class NotificationWidget(QFrame):
         timeout=3500,
     ):
 
-        color = self.COLORS.get(kind, "#3498DB")
+        color = self.COLORS.get(kind, "#155E75")
 
         icon = self.ICONS.get(kind, "ℹ")
 

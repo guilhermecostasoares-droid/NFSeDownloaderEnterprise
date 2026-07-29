@@ -47,7 +47,7 @@ class EquipmentPage(QWidget):
         header = QHBoxLayout()
         title_block = QVBoxLayout()
         title = QLabel("Governanca de Equipamentos")
-        title.setStyleSheet("font-size: 22px; font-weight: 700; color: #1a2332;")
+        title.setStyleSheet("font-size: 22px; font-weight: 700; color: #18212F;")
         subtitle = QLabel("Cadastro e acompanhamento dos equipamentos operacionais do Expedire.")
         subtitle.setStyleSheet("color: #5c6778; font-size: 13px;")
         subtitle.setWordWrap(True)
@@ -58,7 +58,7 @@ class EquipmentPage(QWidget):
         self.count_badge = QLabel("0 equipamentos")
         self.count_badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.count_badge.setStyleSheet(
-            "background: #eef4fc; color: #2e86de; font-weight: 600; "
+            "background: #E0F2FE; color: #155E75; font-weight: 600; "
             "padding: 8px 16px; border-radius: 20px; min-width: 130px;"
         )
         header.addWidget(self.count_badge)

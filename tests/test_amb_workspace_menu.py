@@ -12,7 +12,10 @@ from app.services.appsheet.amb_workspace import (
 )
 from app.services.appsheet.appsheet_manifest import get_manifest
 from app.services.appsheet.appsheet_views import get_view
-from app.services.appsheet.data_policy import is_active_terminal_table
+from app.services.appsheet.data_policy import (
+    LEGACY_UNIFIED_TERMINAL_TABLES,
+    is_active_terminal_table,
+)
 from app.ui.components.advanced_filter_panel import ADVANCED_FILTER_TABLES
 from app.ui.windows.amb_module_menus import amb_module_pages
 
@@ -52,16 +55,13 @@ class AmbWorkspaceMenuTests(unittest.TestCase):
     def test_menu_categories_match_checklist_topics(self):
         pages = amb_module_pages()
         expected = {
-            "module_sgq",
-            "module_footprint",
-            "module_equipamentos",
-            "module_sst",
-            "module_estoque",
-            "module_checklists",
-            "module_transito",
-            "module_metodologias",
-            "module_indicadores",
-            "module_suporte",
+            "module_operacional",
+            "module_financeiro",
+            "module_rh",
+            "module_controladoria",
+            "module_cadastros",
+            "module_comercial",
+            "module_configuracoes",
         }
         self.assertEqual(set(pages), expected)
         dead = []
@@ -71,6 +71,46 @@ class AmbWorkspaceMenuTests(unittest.TestCase):
                 if view_id and get_view(view_id) is None:
                     dead.append((key, view_id))
         self.assertEqual(dead, [])
+
+    def test_relationships_replace_duplicate_parties_and_terminal_clients(self):
+        pages = amb_module_pages()
+        hidden_view_ids = {
+            "clientes",
+            "transportadores",
+            "motoristas",
+            "veiculos_unificados",
+            "cadastros",
+        }
+        for module_key in ("module_cadastros", "module_comercial", "module_rh"):
+            options = pages[module_key][2]
+            relationship_options = [
+                option for option in options if option.get("route") == "erp_parties"
+            ]
+            legacy_options = [
+                option
+                for option in options
+                if (option.get("route_args") or {}).get("view_id") in hidden_view_ids
+            ]
+
+            if module_key != "module_rh":
+                self.assertEqual(len(relationship_options), 1, module_key)
+                self.assertEqual(relationship_options[0]["title"], "Relacionamentos")
+            self.assertEqual(legacy_options, [])
+
+    def test_unified_legacy_tables_stay_active_but_hidden_from_views(self):
+        for table_name in LEGACY_UNIFIED_TERMINAL_TABLES:
+            if table_name in {"Cavalos", "Carretas"}:
+                continue
+            self.assertTrue(is_active_terminal_table(table_name), table_name)
+
+        for view_id in (
+            "clientes",
+            "transportadores",
+            "motoristas",
+            "veiculos_unificados",
+            "cadastros",
+        ):
+            self.assertIsNone(get_view(view_id), view_id)
 
 
 if __name__ == "__main__":

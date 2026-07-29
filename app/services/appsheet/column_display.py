@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from PySide6.QtGui import QColor
-
 from app.services.appsheet.appsheet_manifest import TableDefinition
 from app.services.appsheet.column_types import (
     AppSheetType,
@@ -13,6 +11,7 @@ from app.services.appsheet.column_types import (
     format_display_value,
     sort_key_for_value,
 )
+from PySide6.QtGui import QColor
 
 
 def format_table_matrix(

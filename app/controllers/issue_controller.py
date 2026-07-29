@@ -1,4 +1,5 @@
 from pathlib import Path
+from types import SimpleNamespace
 
 from PySide6.QtCore import QObject, Signal
 
@@ -132,15 +133,7 @@ class IssueController(QObject):
             "dps_last_number": int(config.get("dps_last_number", 0) or 0),
             "save_xml": True,
         }
-        recipient_repo = self.container.service_recipient_repository
-
-        def lookup(document: str):
-            digits = digits_only(document)
-            recipient = recipient_repo.find_by_document(digits)
-            if recipient is not None:
-                return recipient
-            # tenta com máscara comum
-            return recipient_repo.find_by_document(document)
+        lookup = self._relationship_lookup
 
         self.worker = NationalIssueWorker(
             self.requests,
@@ -190,14 +183,7 @@ class IssueController(QObject):
             or DEFAULT_MUNICIPAL_WS_URL,
             "save_xml": True,
         }
-        recipient_repo = self.container.service_recipient_repository
-
-        def lookup(document: str):
-            digits = digits_only(document)
-            recipient = recipient_repo.find_by_document(digits)
-            if recipient is not None:
-                return recipient
-            return recipient_repo.find_by_document(document)
+        lookup = self._relationship_lookup
 
         self.worker = MunicipalWsIssueWorker(
             self.requests,
@@ -231,6 +217,43 @@ class IssueController(QObject):
             regime_especial=str(config.get("provider_regime_especial", "0") or "0"),
             aliquota_iss=str(config.get("provider_aliquota_iss", "2.00") or "2.00"),
             tot_trib_sn=str(config.get("provider_tot_trib_sn", "6.00") or "6.00"),
+        )
+
+    def _relationship_lookup(self, document: str):
+        digits = digits_only(document)
+        if not digits:
+            return None
+        repository = self.container.erp_foundation_repository
+        rows = repository.query(
+            """
+            SELECT *
+            FROM erp_parties
+            WHERE company_id = ?
+              AND branch_id = ?
+              AND document = ?
+              AND active = 1
+            ORDER BY is_customer DESC, is_payer DESC, id DESC
+            LIMIT 1
+            """,
+            (*repository.scope_values(), digits),
+        )
+        if not rows:
+            return None
+        party = dict(rows[0])
+        return SimpleNamespace(
+            id=party.get("id"),
+            code=party.get("code", ""),
+            document=party.get("document", ""),
+            municipal_registration=party.get("municipal_registration", ""),
+            name=party.get("name", ""),
+            address_street=party.get("address_street", ""),
+            address_number=party.get("address_number", ""),
+            address_complement="",
+            address_district=party.get("address_district", ""),
+            address_city=party.get("city", ""),
+            address_state=party.get("state", ""),
+            address_zip=party.get("address_zip", ""),
+            municipality_code=party.get("municipality_code", ""),
         )
 
     def _persist_dps_number(self, number: int):

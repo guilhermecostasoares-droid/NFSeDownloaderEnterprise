@@ -39,7 +39,7 @@ for row in rows_d:
         dates_d[str(val)[:10]] += 1
 print("Descarga CampoLivre2 date prefixes:", dates_d.most_common(10))
 
-from app.services.appsheet.schedule_service import ScheduleService, SCHEDULE_SOURCES
+from app.services.appsheet.schedule_service import SCHEDULE_SOURCES, ScheduleService
 
 svc = ScheduleService(ctrl._build_client())
 for source in SCHEDULE_SOURCES:

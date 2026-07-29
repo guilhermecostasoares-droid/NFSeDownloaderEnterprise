@@ -1,0 +1,19 @@
+{
+    "environment": "homologacao",
+    "sap_terminal_api": {
+        "environment": "homologacao",
+        "enabled": true
+    },
+    "sefaz_nfe_distribution": {
+        "environment": "homologacao"
+    },
+    "sefaz_cte_distribution": {
+        "environment": "homologacao"
+    },
+    "fiscal_webservices": {
+        "environment": "homologacao",
+        "allow_production": false
+    },
+    "nfse_environment": "homologacao",
+    "log_level": "INFO"
+}

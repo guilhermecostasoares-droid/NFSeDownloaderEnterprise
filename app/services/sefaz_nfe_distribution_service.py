@@ -5,14 +5,14 @@ from __future__ import annotations
 import base64
 import gzip
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 from xml.etree import ElementTree as ET
 
 import requests
-
 from app.automation.nfse.adn_api_service import PfxCertificate
-
+from app.services.secure_local_secret_store import secret_from_config
 
 PRODUCTION_URL = (
     "https://www1.nfe.fazenda.gov.br/"
@@ -49,7 +49,9 @@ def environment_certificate_password(config: Any) -> str:
         settings.get("certificate_password_env")
         or "EXPEDIRE_NFE_CERTIFICATE_PASSWORD"
     ).strip()
-    return os.getenv(variable, "") if variable else ""
+    if variable and os.getenv(variable, ""):
+        return os.getenv(variable, "")
+    return secret_from_config(config, variable)
 
 
 class SefazNfeDistributionService:
@@ -188,7 +190,7 @@ class SefazNfeDistributionService:
             "</nfeDistDFeInteresse>"
             "</soap12:Body>"
             "</soap12:Envelope>"
-        ).encode("utf-8")
+        ).encode()
 
     @staticmethod
     def _parse_response(content: bytes) -> SefazNfeDocument:

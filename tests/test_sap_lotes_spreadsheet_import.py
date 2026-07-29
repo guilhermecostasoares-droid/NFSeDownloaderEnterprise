@@ -6,12 +6,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from openpyxl import Workbook
-
 from app.services.appsheet.lotes_operacionais import make_lote_nota_fiscal_id
 from app.services.sap_lotes_spreadsheet_import_service import (
     SapLotesSpreadsheetImportService,
 )
+from openpyxl import Workbook
 
 
 class _FakeTerminalService:

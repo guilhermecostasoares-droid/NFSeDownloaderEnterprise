@@ -1,6 +1,5 @@
-from PySide6.QtWidgets import QApplication
-
 from app.core.resource_manager import ResourceManager
+from PySide6.QtWidgets import QApplication
 
 
 class ThemeManager:

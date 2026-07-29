@@ -33,7 +33,7 @@ from app.ui.components.data_table import RECORD_ID_ROLE, SORT_ROLE, DataTable
 
 def _contrast_text(hex_color: str) -> str:
     color = QColor(hex_color)
-    return "#0f172a" if color.lightness() > 165 else "#f8fafc"
+    return "#18212F" if color.lightness() > 165 else "#F7FAFC"
 
 
 class ProgramacaoCard(QFrame):
@@ -348,7 +348,7 @@ class ProgramacaoMonthSummaryView(QWidget):
                 title = QLabel(str(day_num))
                 title.setObjectName("ProgramacaoMonthDay")
                 if day == today:
-                    title.setStyleSheet("font-weight:900; color:#1b5e20;")
+                    title.setStyleSheet("font-weight:900; color:#0F3F4F;")
                 cell_layout.addWidget(title)
                 clients = []
                 for event in day_events[:3]:

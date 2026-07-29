@@ -5,7 +5,6 @@ import sqlite3
 from collections import defaultdict
 
 import pandas as pd
-
 from app.database import Database
 from app.repositories.service_invoice_repository import ServiceInvoiceRepository
 from app.services.management_upload_import_service import ManagementUploadImportService

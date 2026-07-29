@@ -7,7 +7,6 @@ from app.services.sefaz_nfe_distribution_service import (
     SefazNfeDistributionService,
 )
 
-
 KEY = "31260712345678000123550010000001231000001234"
 NFE = f"""<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe">
 <NFe><infNFe Id="NFe{KEY}"><ide><nNF>123</nNF></ide></infNFe></NFe>

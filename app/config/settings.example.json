@@ -8,6 +8,10 @@
     "headless":  false,
     "timeout":  30000,
     "login_timeout":  300000,
+    "tenant":  {
+                   "company_id":  "tsgjml",
+                   "branch_id":  "tsgjml-matriz"
+               },
     "auth":  {
                  "enabled":  true,
                  "users":  [
@@ -57,6 +61,32 @@
                                    "certificate_password_env":  "EXPEDIRE_NFE_CERTIFICATE_PASSWORD",
                                    "timeout":  45
                                },
+    "sefaz_cte_distribution":  {
+                                   "enabled":  true,
+                                   "environment":  "homologacao",
+                                   "author_uf_code":  "31",
+                                   "certificate_password_env":  "EXPEDIRE_CTE_CERTIFICATE_PASSWORD",
+                                   "timeout":  45,
+                                   "endpoint":  ""
+                               },
+    "cte_sync":  {
+                     "xml_scan_limit":  2000
+                 },
+    "fiscal_webservices":  {
+                               "enabled":  true,
+                               "environment":  "homologacao",
+                               "allow_production":  false,
+                               "timeout":  60,
+                               "default_uf":  "BA",
+                               "endpoint_overrides":  {
+
+                                                      }
+                           },
+    "trip_management":  {
+                            "distance_provider":  "haversine",
+                            "osrm_url":  "",
+                            "timeout":  20
+                        },
     "adn_last_nsu":  0,
     "management_adn_last_nsu":  0,
     "nfse_environment":  "producao",

@@ -47,6 +47,7 @@ class ServiceContainer:
         self._database = None
 
         self._logger = None
+        self._tenant_context = None
 
         # Services
 
@@ -60,12 +61,22 @@ class ServiceContainer:
         self._nfse_shared_sync_service = None
         self._audit_service = None
         self._sap_terminal_event_service = None
+        self._erp_foundation_service = None
+        self._fiscal_emission_service = None
+        self._cte_emission_service = None
+        self._cte_homologation_service = None
+        self._cte_sync_service = None
+        self._trip_management_service = None
+        self._operational_readiness_service = None
+        self._financial_automation_service = None
+        self._enterprise_governance_service = None
 
         # Repository
 
         self._download_repository = None
         self._service_invoice_repository = None
         self._service_recipient_repository = None
+        self._erp_foundation_repository = None
 
         # Controllers
 
@@ -77,6 +88,7 @@ class ServiceContainer:
         self._cadastros_controller = None
         self._equipment_controller = None
         self._terminal_controller = None
+        self._erp_foundation_controller = None
 
     # =====================================================
     # Config
@@ -131,6 +143,17 @@ class ServiceContainer:
             self._logger = LoggerService()
 
         return self._logger
+
+    @property
+    def tenant_context(self):
+
+        if self._tenant_context is None:
+
+            from app.core.tenant_context import TenantContext
+
+            self._tenant_context = TenantContext.from_config(self.config.all())
+
+        return self._tenant_context
 
     # =====================================================
     # Selector Service
@@ -197,6 +220,7 @@ class ServiceContainer:
             self._audit_service = AuditService(
                 self.database,
                 self.config.all(),
+                tenant_context=self.tenant_context,
             )
 
         return self._audit_service
@@ -245,6 +269,120 @@ class ServiceContainer:
 
         return self._sap_terminal_event_service
 
+    @property
+    def erp_foundation_service(self):
+
+        if self._erp_foundation_service is None:
+            from app.services.erp_foundation_service import ErpFoundationService
+
+            self._erp_foundation_service = ErpFoundationService(
+                self.erp_foundation_repository,
+            )
+
+        return self._erp_foundation_service
+
+    @property
+    def fiscal_emission_service(self):
+
+        if self._fiscal_emission_service is None:
+            from app.services.fiscal_emission_service import FiscalEmissionService
+
+            self._fiscal_emission_service = FiscalEmissionService(
+                self.erp_foundation_repository,
+                config=self.config.all(),
+            )
+
+        return self._fiscal_emission_service
+
+    @property
+    def cte_emission_service(self):
+
+        if self._cte_emission_service is None:
+            from app.services.cte_emission_service import CteEmissionService
+
+            self._cte_emission_service = CteEmissionService(
+                self.erp_foundation_repository,
+                config=self.config.all(),
+            )
+
+        return self._cte_emission_service
+
+    @property
+    def cte_homologation_service(self):
+
+        if self._cte_homologation_service is None:
+            from app.services.cte_homologation_service import CteHomologationService
+
+            self._cte_homologation_service = CteHomologationService(
+                self.erp_foundation_repository,
+                self.fiscal_emission_service,
+            )
+
+        return self._cte_homologation_service
+
+    @property
+    def cte_sync_service(self):
+
+        if self._cte_sync_service is None:
+            from app.services.cte_sync_service import CteSyncService
+
+            self._cte_sync_service = CteSyncService(
+                self.erp_foundation_repository,
+                config=self.config.all(),
+            )
+
+        return self._cte_sync_service
+
+    @property
+    def trip_management_service(self):
+
+        if self._trip_management_service is None:
+            from app.services.trip_management_service import TripManagementService
+
+            self._trip_management_service = TripManagementService(
+                self.erp_foundation_repository,
+                config=self.config.all(),
+            )
+
+        return self._trip_management_service
+
+    @property
+    def operational_readiness_service(self):
+
+        if self._operational_readiness_service is None:
+            from app.services.operational_readiness_service import OperationalReadinessService
+
+            self._operational_readiness_service = OperationalReadinessService(
+                self.erp_foundation_repository,
+            )
+
+        return self._operational_readiness_service
+
+    @property
+    def financial_automation_service(self):
+
+        if self._financial_automation_service is None:
+            from app.services.financial_automation_service import FinancialAutomationService
+
+            self._financial_automation_service = FinancialAutomationService(
+                self.erp_foundation_repository,
+            )
+
+        return self._financial_automation_service
+
+    @property
+    def enterprise_governance_service(self):
+
+        if self._enterprise_governance_service is None:
+            from app.services.enterprise_governance_service import EnterpriseGovernanceService
+
+            self._enterprise_governance_service = EnterpriseGovernanceService(
+                self.erp_foundation_repository,
+                audit_service=self.audit_service,
+            )
+
+        return self._enterprise_governance_service
+
     # =====================================================
     # Download Repository
     # =====================================================
@@ -259,6 +397,7 @@ class ServiceContainer:
             self._download_repository = DownloadRepository(
                 self.database,
                 audit_service=self.audit_service,
+                tenant_context=self.tenant_context,
             )
 
         return self._download_repository
@@ -274,6 +413,7 @@ class ServiceContainer:
                 self.database,
                 sync_service=None,
                 audit_service=self.audit_service,
+                tenant_context=self.tenant_context,
             )
 
         return self._service_invoice_repository
@@ -288,9 +428,25 @@ class ServiceContainer:
             self._service_recipient_repository = ServiceRecipientRepository(
                 self.database,
                 audit_service=self.audit_service,
+                tenant_context=self.tenant_context,
             )
 
         return self._service_recipient_repository
+
+    @property
+    def erp_foundation_repository(self):
+
+        if self._erp_foundation_repository is None:
+
+            from app.repositories.erp_foundation_repository import ErpFoundationRepository
+
+            self._erp_foundation_repository = ErpFoundationRepository(
+                self.database,
+                audit_service=self.audit_service,
+                tenant_context=self.tenant_context,
+            )
+
+        return self._erp_foundation_repository
 
     # =====================================================
     # Dashboard Controller
@@ -373,6 +529,16 @@ class ServiceContainer:
 
         return self._terminal_controller
 
+    @property
+    def erp_foundation_controller(self):
+
+        if self._erp_foundation_controller is None:
+            from app.controllers.erp_foundation_controller import ErpFoundationController
+
+            self._erp_foundation_controller = ErpFoundationController(self)
+
+        return self._erp_foundation_controller
+
     # =====================================================
     # Reset
     # =====================================================
@@ -380,6 +546,58 @@ class ServiceContainer:
     def reset(self):
 
         self._initialize()
+
+    def switch_tenant(self, company_id: str, branch_id: str):
+        from app.core.tenant_context import DEFAULT_BRANCH_ID, DEFAULT_COMPANY_ID, TenantContext
+
+        current_user = self.config.get("current_user", {})
+        user_id = ""
+        user_name = ""
+        if isinstance(current_user, dict):
+            user_id = str(
+                current_user.get("id")
+                or current_user.get("user_id")
+                or current_user.get("email")
+                or current_user.get("username")
+                or ""
+            ).strip()
+            user_name = str(
+                current_user.get("name")
+                or current_user.get("nome")
+                or current_user.get("display_name")
+                or current_user.get("username")
+                or user_id
+                or ""
+            ).strip()
+
+        self.config.set(
+            "tenant",
+            {
+                "company_id": str(company_id or "").strip() or DEFAULT_COMPANY_ID,
+                "branch_id": str(branch_id or "").strip() or DEFAULT_BRANCH_ID,
+            },
+        )
+        self._tenant_context = TenantContext(
+            company_id=str(company_id or "").strip() or DEFAULT_COMPANY_ID,
+            branch_id=str(branch_id or "").strip() or DEFAULT_BRANCH_ID,
+            user_id=user_id,
+            user_name=user_name,
+        )
+        self._audit_service = None
+        self._download_repository = None
+        self._service_invoice_repository = None
+        self._service_recipient_repository = None
+        self._erp_foundation_repository = None
+        self._dashboard = None
+        self._equipment_governance_service = None
+        self._erp_foundation_service = None
+        self._fiscal_emission_service = None
+        self._cte_emission_service = None
+        self._cte_homologation_service = None
+        self._cte_sync_service = None
+        self._trip_management_service = None
+        self._operational_readiness_service = None
+        self._enterprise_governance_service = None
 
 
 # =====================================================

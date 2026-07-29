@@ -1,4 +1,5 @@
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -7,6 +8,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from app.ui.brand import APP_NAME, APP_TAGLINE, mark_path
 from app.ui.managers.theme_manager import ThemeManager
 
 
@@ -22,18 +24,30 @@ class Header(QFrame):
         layout.setContentsMargins(22, 10, 22, 10)
         layout.setSpacing(14)
 
-        self.logo = QLabel("EX")
+        self.logo = QLabel()
         self.logo.setObjectName("HeaderLogo")
         self.logo.setFixedSize(42, 42)
         self.logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        pixmap = QPixmap(mark_path())
+        if not pixmap.isNull():
+            self.logo.setPixmap(
+                pixmap.scaled(
+                    42,
+                    42,
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+            )
+        else:
+            self.logo.setText("EX")
 
         title_layout = QVBoxLayout()
         title_layout.setSpacing(2)
 
-        self.title = QLabel("Expedire Enterprise")
+        self.title = QLabel(APP_NAME)
         self.title.setObjectName("HeaderTitle")
 
-        self.version = QLabel("Operacao fiscal, logistica e estoque integrados")
+        self.version = QLabel(APP_TAGLINE)
         self.version.setObjectName("HeaderVersion")
 
         title_layout.addWidget(self.title)

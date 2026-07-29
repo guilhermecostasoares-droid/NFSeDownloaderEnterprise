@@ -6,12 +6,12 @@ import sqlite3
 from app.database import Database
 from app.repositories.service_invoice_repository import ServiceInvoiceRepository
 from app.repositories.service_recipient_repository import ServiceRecipientRepository
-from app.services.management_upload_import_service import ManagementUploadImportService
 from app.services.invoice_status_resolver import (
+    ISSUE_COMPLETED_VALUE,
     is_upload_completed,
     resolve_persisted_issue_status,
-    ISSUE_COMPLETED_VALUE,
 )
+from app.services.management_upload_import_service import ManagementUploadImportService
 
 XLSX = r"c:\Users\user\Downloads\export (3).xlsx"
 NFE = "2063936"

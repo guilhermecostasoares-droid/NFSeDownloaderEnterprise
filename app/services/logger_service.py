@@ -3,6 +3,7 @@ from pathlib import Path
 
 from app.core.event_bus import EventBus
 from app.core.events import LogEvent
+from app.services.centralized_logging_service import centralized_logger
 
 
 class LoggerService:
@@ -102,6 +103,12 @@ class LoggerService:
 
     def error(self, message):
 
+        centralized_logger.capture_message(
+            str(message),
+            level="ERROR",
+            source="desktop.logger",
+        )
+
         self._publish(
             logging.ERROR,
             message,
@@ -110,6 +117,12 @@ class LoggerService:
     # ---------------------------------------------------------
 
     def critical(self, message):
+
+        centralized_logger.capture_message(
+            str(message),
+            level="CRITICAL",
+            source="desktop.logger",
+        )
 
         self._publish(
             logging.CRITICAL,

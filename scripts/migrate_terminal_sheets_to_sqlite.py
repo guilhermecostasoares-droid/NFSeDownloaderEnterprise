@@ -47,11 +47,7 @@ def main() -> int:
     config["appsheet"] = appsheet
 
     manifest = get_manifest()
-    table_names = [
-        table.name
-        for _domain_id, _domain_label in manifest.list_domains()
-        for table in manifest.tables_for_domain(_domain_id)
-    ]
+    table_names = sorted(manifest.tables)
     if args.dry_run:
         print(f"Tabelas planejadas: {len(table_names)}")
         for table_name in table_names:

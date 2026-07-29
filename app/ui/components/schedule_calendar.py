@@ -5,7 +5,7 @@ from __future__ import annotations
 import calendar
 from datetime import date, datetime, time
 
-from PySide6.QtCore import Qt, Signal, QSize
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import (
     QLabel,
@@ -186,9 +186,9 @@ class ScheduleTimelineWidget(QWidget):
                 day_events = self._events_by_day.get(day, [])
                 if day == today:
                     painter.fillRect(
-                        left + 1, top + 1, right - left - 2, 22, QColor("#e8f5e9")
+                        left + 1, top + 1, right - left - 2, 22, QColor("#E0F2FE")
                     )
-                painter.setPen(QColor("#1b5e20") if day == today else QColor("#334155"))
+                painter.setPen(QColor("#0F3F4F") if day == today else QColor("#334155"))
                 day_font = QFont()
                 day_font.setPointSize(9)
                 day_font.setBold(day == today)
@@ -201,9 +201,9 @@ class ScheduleTimelineWidget(QWidget):
                     painter.setPen(Qt.NoPen)
                     painter.drawRoundedRect(left + 4, chip_top, right - left - 8, 16, 4, 4)
                     text_color = (
-                        QColor("#0f172a")
+                        QColor("#18212F")
                         if color.lightness() > 165
-                        else QColor("#f8fafc")
+                        else QColor("#F7FAFC")
                     )
                     painter.setPen(text_color)
                     chip_font = QFont()
@@ -244,7 +244,7 @@ class ScheduleTimelineWidget(QWidget):
         self._paint_events(painter, events, left, width)
 
     def _paint_day_header(self, painter: QPainter, day: date, left: int, width: int):
-        painter.fillRect(left, 0, width, DAY_HEADER_HEIGHT, QColor("#f8fafc"))
+        painter.fillRect(left, 0, width, DAY_HEADER_HEIGHT, QColor("#F7FAFC"))
         painter.setPen(QPen(QColor("#e2e8f0"), 1))
         painter.drawRect(left, 0, width, DAY_HEADER_HEIGHT)
         painter.setPen(QColor("#334155"))
@@ -323,7 +323,7 @@ class ScheduleTimelineWidget(QWidget):
             painter.drawRoundedRect(inner_left, rect_top, inner_width, rect_height, 6, 6)
 
             text_color = (
-                QColor("#0f172a") if base_color.lightness() > 165 else QColor("#f8fafc")
+                QColor("#18212F") if base_color.lightness() > 165 else QColor("#F7FAFC")
             )
             painter.setPen(text_color)
             font = QFont()
@@ -392,9 +392,9 @@ class ScheduleTimelineWidget(QWidget):
 
     def _paint_now_line(self, painter: QPainter, current: time, left: int, right: int):
         y = DAY_HEADER_HEIGHT + self._minutes_to_y(current.hour * 60 + current.minute)
-        painter.setPen(QPen(QColor("#10b981"), 2))
+        painter.setPen(QPen(QColor("#22C55E"), 2))
         painter.drawLine(left + 2, int(y), right - 2, int(y))
-        painter.setBrush(QColor("#10b981"))
+        painter.setBrush(QColor("#22C55E"))
         painter.setPen(Qt.NoPen)
         painter.drawEllipse(left - 3, int(y) - 4, 8, 8)
 

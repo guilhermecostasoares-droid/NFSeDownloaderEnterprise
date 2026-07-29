@@ -35,9 +35,6 @@ class AppSheetViewsCatalogTests(unittest.TestCase):
             "usuarios",
             "transportes_carregamentos",
             "prioridades_materiais",
-            "motoristas",
-            "transportadores",
-            "clientes",
             "equipamentos",
             "equipamentos_manutencoes",
             "equipamentos_homologacoes",
@@ -54,6 +51,16 @@ class AppSheetViewsCatalogTests(unittest.TestCase):
             "requisitos_amb2026_terminal",
         ):
             self.assertIsNotNone(get_view(view_id))
+
+    def test_unified_operational_cadastros_are_not_openable_views(self):
+        for view_id in (
+            "motoristas",
+            "transportadores",
+            "clientes",
+            "veiculos_unificados",
+            "cadastros",
+        ):
+            self.assertIsNone(get_view(view_id))
 
     def test_expedire_arcelormittal_required_views_are_available(self):
         available = {view.id for view in APPSHEET_VIEWS}
@@ -73,13 +80,6 @@ class AppSheetViewsCatalogTests(unittest.TestCase):
             ],
         )
 
-    def test_cadastros_gallery_targets(self):
-        view = get_view("cadastros")
-        self.assertEqual(view.kind, "gallery")
-        labels = [item[0] for item in view.gallery_targets]
-        self.assertIn("Carretas", labels)
-        self.assertIn("Motoristas", labels)
-
     def test_usuarios_view_uses_general_users_table(self):
         view = get_view("usuarios")
         self.assertEqual(view.kind, "table")
@@ -92,7 +92,7 @@ class AppSheetViewsCatalogTests(unittest.TestCase):
         view = get_view("home")
         self.assertEqual(
             sync_tables_for_view(view),
-            ["Transportes", "Motoristas"],
+            ["Transportes"],
         )
 
     def test_estoque_atual_syncs_source_tables_before_virtual_table(self):

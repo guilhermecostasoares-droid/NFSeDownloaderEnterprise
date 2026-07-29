@@ -7,13 +7,22 @@ from dataclasses import asdict, is_dataclass
 from datetime import datetime
 from typing import Any
 
+from app.core.tenant_context import DEFAULT_BRANCH_ID, DEFAULT_COMPANY_ID, TenantContext
+
 
 class AuditService:
     """Registro central de auditoria operacional."""
 
-    def __init__(self, db, config: dict[str, Any] | None = None):
+    def __init__(
+        self,
+        db,
+        config: dict[str, Any] | None = None,
+        *,
+        tenant_context: TenantContext | None = None,
+    ):
         self.db = db
         self.config = config or {}
+        self.tenant_context = tenant_context or TenantContext.from_config(self.config)
 
     def log(
         self,
@@ -38,6 +47,8 @@ class AuditService:
                 user_id,
                 user_name,
                 action,
+                company_id,
+                branch_id,
                 entity_type,
                 entity_id,
                 source,
@@ -45,13 +56,15 @@ class AuditService:
                 after_payload,
                 metadata
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 datetime.now().isoformat(timespec="seconds"),
                 resolved_user["id"],
                 resolved_user["name"],
                 str(action),
+                self.tenant_context.company_id or DEFAULT_COMPANY_ID,
+                self.tenant_context.branch_id or DEFAULT_BRANCH_ID,
                 str(entity_type),
                 str(entity_id or ""),
                 str(source or ""),

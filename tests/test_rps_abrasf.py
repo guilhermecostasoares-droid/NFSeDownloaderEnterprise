@@ -1,14 +1,9 @@
 import tempfile
 import unittest
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import MagicMock
 from xml.etree import ElementTree as ET
-
-from cryptography import x509
-from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
-from cryptography.x509.oid import NameOID
 
 from app.automation.nfse.abrasf_api_service import AbrasfApiClient, AbrasfApiError
 from app.models.entities.service_invoice_issue_request import ServiceInvoiceIssueRequest
@@ -21,6 +16,10 @@ from app.services.rps_builder import (
     next_rps_number,
 )
 from app.services.rps_signer import sign_rps_xml
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from cryptography.x509.oid import NameOID
 
 
 class RpsBuilderTest(unittest.TestCase):
@@ -112,8 +111,8 @@ class RpsBuilderTest(unittest.TestCase):
             .issuer_name(issuer)
             .public_key(key.public_key())
             .serial_number(1)
-            .not_valid_before(datetime.now(timezone.utc) - timedelta(days=1))
-            .not_valid_after(datetime.now(timezone.utc) + timedelta(days=1))
+            .not_valid_before(datetime.now(UTC) - timedelta(days=1))
+            .not_valid_after(datetime.now(UTC) + timedelta(days=1))
             .sign(key, hashes.SHA256())
         )
         td = Path(tempfile.mkdtemp())

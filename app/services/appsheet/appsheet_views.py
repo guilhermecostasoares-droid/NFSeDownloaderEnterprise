@@ -13,6 +13,7 @@ from app.services.appsheet.checklists_operacionais import OPERATIONAL_CHECKLIST_
 from app.services.appsheet.data_policy import (
     is_active_terminal_table,
     is_eliminated_terminal_table,
+    is_hidden_terminal_table,
 )
 from app.services.appsheet.equipamentos_indicadores import (
     ALERTAS_PREVENTIVA_TABLE,
@@ -56,7 +57,7 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
         label="Home",
         icon="HOME",
         kind="home",
-        sync_tables=("Transportes", "Motoristas"),
+        sync_tables=("Transportes",),
     ),
     AppSheetView(
         id="programacoes",
@@ -93,19 +94,6 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
             "Fotos Transporte", "Clientes", "Transportadores", "Users",
             "Operadores Ativos",
         ),
-    ),
-    AppSheetView(
-        id="veiculos_unificados",
-        label="Veiculos",
-        icon="VEI",
-        kind="table",
-        table="Veiculos",
-        display_columns=(
-            "TipoVeiculo", "Placa", "Renavam", "Chassi", "Marca", "Modelo",
-            "TaraKg", "PBTKg", "TipoCarroceria", "ProprietarioNome",
-            "DUTNumero", "DUTDataEmissao", "Status",
-        ),
-        sync_tables=("Veiculos",),
     ),
     AppSheetView(
         id="notas_fiscais_transporte",
@@ -395,59 +383,6 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
         sync_tables=("Produtos",),
     ),
     AppSheetView(
-        id="motoristas",
-        label="Motoristas",
-        icon="MOT",
-        kind="table",
-        table="Motoristas",
-        display_columns=(
-            "Nome",
-            "CPF",
-            "CNH",
-            "Empresa",
-            "Situação Motorista",
-            "Vencimento CNH",
-            "Vencimento credencial",
-        ),
-        sync_tables=("Motoristas",),
-    ),
-    AppSheetView(
-        id="cavalos",
-        label="Cavalos",
-        icon="CAV",
-        kind="table",
-        table="Cavalos",
-        display_columns=("Cavalo", "Empresa", "Status", "Situação", "Renavam", "Tara", "Vencimentos"),
-        sync_tables=("Cavalos",),
-    ),
-    AppSheetView(
-        id="carretas",
-        label="Carretas",
-        icon="CAR",
-        kind="table",
-        table="Carretas",
-        display_columns=(
-            "Carreta",
-            "Carreta 2",
-            "Empresa",
-            "Modelo",
-            "Classe Veículo",
-            "Nº de eixos",
-            "Status",
-            "Tara",
-        ),
-        sync_tables=("Carretas",),
-    ),
-    AppSheetView(
-        id="transportadores",
-        label="Transportadores",
-        icon="TRANS",
-        kind="table",
-        table="Transportadores",
-        display_columns=("Nome", "CNPJ26", "Email", "Mun", "UF", "IE"),
-        sync_tables=("Transportadores",),
-    ),
-    AppSheetView(
         id="equipamentos",
         label="Equipamentos",
         icon="EQ",
@@ -608,30 +543,6 @@ APPSHEET_VIEWS: tuple[AppSheetView, ...] = (
             "Status",
         ),
         sync_tables=("Equipamentos", "Users", "Operadores Ativos", "Movimentacoes"),
-    ),
-    AppSheetView(
-        id="clientes",
-        label="Clientes",
-        icon="CLI",
-        kind="table",
-        table="Clientes",
-        display_columns=("CLIENTE", "CNPJ", "Cidade", "UF", "Endereço", "CEP"),
-        sync_tables=("Clientes",),
-    ),
-    AppSheetView(
-        id="cadastros",
-        label="Cadastros",
-        icon="CAD",
-        kind="gallery",
-        table=None,
-        sync_tables=(),
-        gallery_targets=(
-            ("Carretas", "Veiculos", "🚛"),
-            ("Cavalos", "Veiculos", "🚚"),
-            ("Clientes", "Clientes", "🤝"),
-            ("Motoristas", "Motoristas", "MOT"),
-            ("Transportadores", "Transportadores", "🚌"),
-        ),
     ),
     AppSheetView(
         id="usuarios",
@@ -866,6 +777,10 @@ def get_view(view_id: str) -> AppSheetView | None:
     for view in APPSHEET_VIEWS:
         if view.id == view_id:
             if view.table is not None and not is_active_terminal_table(view.table):
+                return None
+            if view.table is not None and is_hidden_terminal_table(view.table):
+                return None
+            if view.kind == "gallery" and view.id == "cadastros":
                 return None
             return view
     return None

@@ -118,7 +118,7 @@ class DashboardPage(QWidget):
                 title=definition["title"],
                 value="0",
                 icon=definition.get("icon", "📄"),
-                color=definition.get("color", "#2E86DE"),
+                color=definition.get("color", "#155E75"),
                 filter_data=definition.get("filter_data", {}),
             )
             def on_card_clicked():

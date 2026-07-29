@@ -141,12 +141,12 @@ class AppSheetManifest:
         return [(domain_id, seen[domain_id]) for domain_id, _ in DOMAIN_ORDER if domain_id in seen]
 
     def tables_for_domain(self, domain_id: str) -> list[TableDefinition]:
-        from app.services.appsheet.data_policy import is_hidden_infrastructure_table
+        from app.services.appsheet.data_policy import is_hidden_terminal_table
 
         tables = [
             table
             for table in self.tables.values()
-            if table.domain_id == domain_id and not is_hidden_infrastructure_table(table.name)
+            if table.domain_id == domain_id and not is_hidden_terminal_table(table.name)
         ]
         return sorted(tables, key=lambda item: (item.priority, item.name.lower()))
 

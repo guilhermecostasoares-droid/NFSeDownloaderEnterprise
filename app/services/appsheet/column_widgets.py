@@ -15,27 +15,185 @@ from app.services.appsheet.column_types import (
 )
 from app.services.appsheet.schedule_service import parse_appsheet_datetime
 from app.services.appsheet.table_views import is_id_column
-from PySide6.QtCore import QDate, QDateTime, Qt, QTime
+from PySide6.QtCore import QDate, QDateTime, Qt, QTime, Signal
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QCheckBox,
     QComboBox,
     QCompleter,
     QDateEdit,
     QDateTimeEdit,
+    QDialog,
+    QDialogButtonBox,
     QDoubleSpinBox,
     QFileDialog,
     QHBoxLayout,
+    QHeaderView,
+    QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
     QPlainTextEdit,
     QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
     QTimeEdit,
     QVBoxLayout,
     QWidget,
 )
 
 RefOptionsLoader = Callable[[str, str], list[dict]]
+
+
+class RefLookupWidget(QWidget):
+    currentIndexChanged = Signal(int)
+
+    def __init__(
+        self,
+        *,
+        value: Any,
+        target_table: str,
+        target_column: str,
+        options: list[dict],
+        parent=None,
+    ):
+        super().__init__(parent)
+        self.target_table = target_table
+        self.target_column = target_column
+        self.options = _dedupe_options(options)
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(6)
+
+        self.key_edit = QLineEdit()
+        self.key_edit.setObjectName("RefLookupKey")
+        self.key_edit.setPlaceholderText(target_column)
+        self.key_edit.setClearButtonEnabled(True)
+        self.key_edit.setMinimumWidth(120)
+        self.key_edit.editingFinished.connect(self._sync_from_key)
+
+        self.label = QLabel("")
+        self.label.setObjectName("RefLookupLabel")
+        self.label.setMinimumWidth(180)
+
+        self.search_button = QPushButton("...")
+        self.search_button.setObjectName("RefLookupButton")
+        self.search_button.setFixedWidth(38)
+        self.search_button.setToolTip(f"Pesquisar em {target_table}")
+        self.search_button.clicked.connect(self.open_lookup)
+
+        layout.addWidget(self.key_edit, 0)
+        layout.addWidget(self.label, 1)
+        layout.addWidget(self.search_button, 0)
+        self.set_value(value)
+
+    def value(self) -> str:
+        return self.key_edit.text().strip()
+
+    def set_value(self, value: Any) -> None:
+        self.key_edit.setText("" if value is None else str(value).strip())
+        self._sync_from_key(emit=False)
+
+    def open_lookup(self) -> None:
+        dialog = RefLookupDialog(
+            self.options,
+            title=f"Consulta: {self.target_table}",
+            parent=self,
+        )
+        if self.value():
+            dialog.search.setText(self.value())
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        selected = dialog.selected_option()
+        if not selected:
+            return
+        self.key_edit.setText(str(selected.get("key") or ""))
+        self.label.setText(str(selected.get("label") or selected.get("key") or ""))
+        self.currentIndexChanged.emit(0)
+
+    def _sync_from_key(self, emit: bool = True) -> None:
+        current = self.value()
+        match = _find_option(self.options, current)
+        self.label.setText(str(match.get("label") or "") if match else "")
+        if emit:
+            self.currentIndexChanged.emit(0)
+
+
+class RefLookupDialog(QDialog):
+    def __init__(self, options: list[dict], *, title: str, parent=None):
+        super().__init__(parent)
+        self.options = list(options)
+        self.filtered: list[dict] = []
+        self.setWindowTitle(title)
+        self.resize(860, 520)
+        self._build_ui()
+        self.apply_filter()
+
+    def _build_ui(self):
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(14, 14, 14, 14)
+        layout.setSpacing(10)
+
+        top = QHBoxLayout()
+        top.addWidget(QLabel("Pesquisar"), 0)
+        self.search = QLineEdit()
+        self.search.setObjectName("RefLookupSearch")
+        self.search.setPlaceholderText("Digite codigo, nome, documento, cidade ou qualquer trecho do cadastro")
+        self.search.setClearButtonEnabled(True)
+        top.addWidget(self.search, 1)
+        self.filter_button = QPushButton("Filtrar")
+        self.filter_button.clicked.connect(self.apply_filter)
+        top.addWidget(self.filter_button, 0)
+        layout.addLayout(top)
+
+        self.table = QTableWidget(0, 2)
+        self.table.setObjectName("RefLookupTable")
+        self.table.setHorizontalHeaderLabels(["Codigo", "Descricao"])
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
+        self.table.verticalHeader().setVisible(False)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.doubleClicked.connect(self.accept)
+        layout.addWidget(self.table, 1)
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Selecionar")
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Fechar")
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+        self.search.returnPressed.connect(self.apply_filter)
+        self.search.textChanged.connect(self.apply_filter)
+
+    def apply_filter(self):
+        needle = self.search.text().strip().casefold()
+        self.filtered = [
+            option
+            for option in self.options
+            if not needle
+            or needle in str(option.get("key") or "").casefold()
+            or needle in str(option.get("label") or "").casefold()
+        ][:500]
+        self.table.setRowCount(len(self.filtered))
+        for row, option in enumerate(self.filtered):
+            key_item = QTableWidgetItem(str(option.get("key") or ""))
+            label_item = QTableWidgetItem(str(option.get("label") or option.get("key") or ""))
+            self.table.setItem(row, 0, key_item)
+            self.table.setItem(row, 1, label_item)
+        if self.filtered:
+            self.table.selectRow(0)
+
+    def selected_option(self) -> dict | None:
+        row = self.table.currentRow()
+        if row < 0 or row >= len(self.filtered):
+            return None
+        return self.filtered[row]
 
 
 def build_column_widget(
@@ -208,6 +366,8 @@ def read_column_widget(widget: QWidget, column: TableColumn) -> str:
         values = [value for value in values if value]
         values.sort(key=str.casefold)
         return ", ".join(values)
+    if isinstance(widget, RefLookupWidget):
+        return serialize_widget_value(widget.value(), info)
     if isinstance(widget, QCheckBox):
         return serialize_widget_value(widget.isChecked(), info)
     if isinstance(widget, QComboBox):
@@ -309,6 +469,9 @@ def set_column_widget_value(widget: QWidget, value: Any, column: TableColumn) ->
     if isinstance(widget, QPlainTextEdit):
         widget.setPlainText("" if value is None else str(value))
         return
+    if isinstance(widget, RefLookupWidget):
+        widget.set_value(value)
+        return
     path_field = getattr(widget, "_path_field", None)
     if isinstance(path_field, QLineEdit):
         path_field.setText("" if value is None else str(value))
@@ -322,36 +485,22 @@ def _build_ref_combo(
     target_table: str,
     target_column: str,
     ref_options_loader: RefOptionsLoader | None,
-) -> QComboBox:
-    combo = QComboBox()
-    combo.setEditable(True)
-    combo.setInsertPolicy(QComboBox.NoInsert)
-    combo.setDuplicatesEnabled(False)
-    combo.addItem("(vazio)", "")
+) -> RefLookupWidget:
     options: list[dict] = []
     if callable(ref_options_loader):
         try:
             options = list(ref_options_loader(target_table, target_column) or [])
         except Exception:
             options = []
-    options.sort(
-        key=lambda item: str(item.get("label") or item.get("key") or "").casefold()
-    )
     current = str(value or "").strip()
-    seen = {""}
-    for option in options:
-        key = str(option.get("key") or "").strip()
-        if not key or key in seen:
-            continue
-        seen.add(key)
-        label = str(option.get("label") or key)
-        combo.addItem(label, key)
-    if current and current not in seen:
-        combo.addItem(current, current)
-    index = combo.findData(current)
-    combo.setCurrentIndex(index if index >= 0 else 0)
-    _enable_contains_completer(combo)
-    return combo
+    if current and not _find_option(options, current):
+        options.append({"key": current, "label": current})
+    return RefLookupWidget(
+        value=value,
+        target_table=target_table,
+        target_column=target_column,
+        options=options,
+    )
 
 
 def _build_file_picker(value: Any, *, image_only: bool) -> QWidget:
@@ -469,6 +618,36 @@ def _enable_contains_completer(combo: QComboBox) -> None:
     completer.setFilterMode(Qt.MatchContains)
     completer.setCompletionMode(QCompleter.PopupCompletion)
     combo.setCompleter(completer)
+
+
+def _dedupe_options(options: list[dict]) -> list[dict]:
+    seen: set[str] = set()
+    result: list[dict] = []
+    for option in sorted(
+        options,
+        key=lambda item: str(item.get("label") or item.get("key") or "").casefold(),
+    ):
+        key = str(option.get("key") or "").strip()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        result.append({"key": key, "label": str(option.get("label") or key)})
+    return result
+
+
+def _find_option(options: list[dict], value: str) -> dict | None:
+    current = str(value or "").strip()
+    if not current:
+        return None
+    current_folded = current.casefold()
+    return next(
+        (
+            option
+            for option in options
+            if str(option.get("key") or "").casefold() == current_folded
+        ),
+        None,
+    )
 
 
 def _split_enum_list(value: Any) -> list[str]:

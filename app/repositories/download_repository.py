@@ -3,15 +3,17 @@ from app.repositories.base_repository import BaseRepository
 
 
 class DownloadRepository(BaseRepository):
+    scoped = True
+
     """
     Repositório responsável pela tabela downloads.
     """
 
     # ======================================================
 
-    def __init__(self, db, audit_service=None):
+    def __init__(self, db, audit_service=None, tenant_context=None):
 
-        super().__init__(db)
+        super().__init__(db, tenant_context=tenant_context)
 
         self.table_name = "downloads"
 
@@ -46,8 +48,10 @@ class DownloadRepository(BaseRepository):
                 , detalhes
                 , data_emissao
                 , upload_status
+                , company_id
+                , branch_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 download.municipio,
@@ -73,6 +77,8 @@ class DownloadRepository(BaseRepository):
                 if download.data_emissao
                 else None,
                 download.upload_status,
+                self.company_id,
+                self.branch_id,
             ),
         )
         record_id = int(cursor.lastrowid)
@@ -101,9 +107,11 @@ class DownloadRepository(BaseRepository):
             SELECT *
             FROM downloads
             WHERE status = ?
+              AND company_id = ?
+              AND branch_id = ?
             ORDER BY id DESC
             """,
-            (status,),
+            (status, *self.scope_values()),
         )
 
         return [
@@ -130,10 +138,13 @@ class DownloadRepository(BaseRepository):
             UPDATE downloads
             SET status = ?
             WHERE id = ?
+              AND company_id = ?
+              AND branch_id = ?
             """,
             (
                 status,
                 record_id,
+                *self.scope_values(),
             ),
         )
         self._audit(
@@ -154,10 +165,12 @@ class DownloadRepository(BaseRepository):
             """
             SELECT *
             FROM downloads
+            WHERE company_id = ?
+              AND branch_id = ?
             ORDER BY id DESC
             LIMIT ?
             """,
-            (limit,),
+            (*self.scope_values(), limit),
         )
 
         return [
@@ -172,6 +185,7 @@ class DownloadRepository(BaseRepository):
         filters = dict(filters or {})
         where = []
         parameters = []
+        self.append_scope(where, parameters)
 
         term = str(filters.get("term") or "").strip()
         if term:
@@ -240,8 +254,7 @@ class DownloadRepository(BaseRepository):
             SELECT *
             FROM downloads
         """
-        if where:
-            sql += "\nWHERE " + "\n  AND ".join(where)
+        sql += "\nWHERE " + "\n  AND ".join(where)
         sql += "\nORDER BY id DESC\nLIMIT ?"
         parameters.append(int(limit))
 
@@ -267,7 +280,11 @@ class DownloadRepository(BaseRepository):
                 ), 0) AS downloads,
                 COALESCE(SUM(CASE WHEN status = 'Erro' THEN 1 ELSE 0 END), 0) AS errors
             FROM downloads
+            WHERE company_id = ?
+              AND branch_id = ?
             """
+            ,
+            self.scope_values(),
         )[0]
 
         return {
@@ -283,8 +300,10 @@ class DownloadRepository(BaseRepository):
             SELECT *
             FROM downloads
             WHERE id = ?
+              AND company_id = ?
+              AND branch_id = ?
             """,
-            (record_id,),
+            (record_id, *self.scope_values()),
         )
         return dict(rows[0]) if rows else None
 
